@@ -32,6 +32,7 @@
         "@vitejs/plugin-vue": "^6.0.7",
         "emoji-picker-element": "^1.29.1",
         "emoji-picker-element-data": "^1.8.0",
+        "vanilla-calendar-pro": "^3.4.2",
         "vue": "^3.5.35"
     }
 }
