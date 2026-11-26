@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersByDay;
 use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,7 +43,7 @@ use Illuminate\Support\Str;
 class Post extends Model
 {
     /** @use HasFactory<PostFactory> */
-    use HasFactory, SoftDeletes;
+    use FiltersByDay, HasFactory, SoftDeletes;
 
     /**
      * Chiavi del JSON channels scritte dal worker Python dopo le azioni
@@ -454,30 +455,12 @@ class Post extends Model
     }
 
     /**
-     * Periodo della lista post (datepicker in UI, from/to in MCP): giorni
-     * Y-m-d inclusi, estremi opzionali. Con un estremo valido le bozze (senza
-     * data) escono; valori non nel formato Y-m-d sono ignorati.
+     * Periodo della lista post (datepicker in UI, from/to in MCP) sulla data
+     * di pubblicazione: le bozze (senza data) escono. Vedi FiltersByDay.
      */
     public function scopePublishedBetween(Builder $query, ?string $from, ?string $to): Builder
     {
-        $from = self::validDay($from);
-        $to = self::validDay($to);
-
-        return $query
-            ->when($from, fn (Builder $q) => $q->whereDate('published_at', '>=', $from))
-            ->when($to, fn (Builder $q) => $q->whereDate('published_at', '<=', $to));
-    }
-
-    /** Giorno Y-m-d valido (es. 2026-11-26) o null. */
-    public static function validDay(?string $day): ?string
-    {
-        if ($day === null || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
-            return null;
-        }
-
-        [$y, $m, $d] = array_map('intval', explode('-', $day));
-
-        return checkdate($m, $d, $y) ? $day : null;
+        return $query->betweenDays('published_at', $from, $to);
     }
 
     /**
