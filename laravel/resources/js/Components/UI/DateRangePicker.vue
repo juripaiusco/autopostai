@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { Calendar } from 'vanilla-calendar-pro';
+import { Calendar, months } from 'vanilla-calendar-pro';
 import 'vanilla-calendar-pro/styles/layout.css';
+import 'vanilla-calendar-pro/styles/months.css';
 import 'vanilla-calendar-pro/styles/themes/light.css';
 import Icon from '@/Components/Icon.vue';
 
@@ -32,6 +33,7 @@ function presets() {
         { id: 'last30', label: 'Ultimi 30 giorni', from: iso(addDays(today, -29)), to: iso(today) },
         { id: 'month', label: 'Questo mese', from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
         { id: 'prevMonth', label: 'Mese scorso', from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) },
+        { id: 'year', label: "Quest'anno", from: iso(new Date(y, 0, 1)), to: iso(new Date(y, 11, 31)) },
         { id: 'next7', label: 'Prossimi 7 giorni', from: iso(today), to: iso(addDays(today, 6)) },
     ];
 }
@@ -86,6 +88,7 @@ function mountCalendar() {
     const narrow = window.matchMedia('(max-width: 768px)').matches;
 
     calendar = new Calendar(calEl.value, {
+        extensions: [months], // richiesta dall'opzione type (vista mesi/anni)
         type: narrow ? 'default' : 'multiple',
         displayMonthsCount: narrow ? 1 : 2,
         monthsToSwitch: 1,
@@ -114,10 +117,11 @@ function destroyCalendar() {
 async function toggle() {
     if (open.value) return close();
     open.value = true;
-    await nextTick();
-    mountCalendar();
+    // Listener prima del calendario: se il montaggio fallisce, clic fuori ed Esc chiudono comunque.
     document.addEventListener('mousedown', onOutside);
     document.addEventListener('keydown', onKey);
+    await nextTick();
+    mountCalendar();
 }
 
 function close() {
@@ -190,7 +194,7 @@ onBeforeUnmount(close);
 .date-range__trigger{ display: flex; align-items: center; gap: 8px; padding: 0; border: none; background: none; font-family: var(--font-ui); font-size: 13.5px; color: var(--g600); cursor: pointer; white-space: nowrap; }
 .date-range--active{ border-color: var(--sky-200); }
 .date-range--active .date-range__trigger{ color: var(--sky-strong); font-weight: 600; }
-.date-range__panel{ position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; display: flex; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.date-range__panel{ position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; display: flex; width: max-content; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .date-range__presets{ display: flex; flex-direction: column; gap: 2px; min-width: 160px; padding: 10px; border-right: 1px solid var(--g100); }
 .date-range__preset{ padding: 7px 10px; border: none; border-radius: var(--radius); background: transparent; font-family: inherit; font-size: 13px; text-align: left; color: var(--g600); cursor: pointer; white-space: nowrap; }
 .date-range__preset:hover{ background: var(--g50); }
@@ -249,9 +253,12 @@ onBeforeUnmount(close);
 }
 
 @media (max-width: 768px){
-    .date-range__panel{ position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
+    .date-range__panel{ position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
     .date-range__presets{ flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--g100); }
     .date-range__preset{ padding: 6px 10px; border: 1px solid var(--g200); }
     .date-range__calendar [data-vc=calendar]{ min-width: 0; }
+    .date-range__footer{ flex-wrap: wrap; }
+    .date-range__hint{ flex-basis: 100%; }
+    .date-range__footer .btn{ flex: 1; }
 }
 </style>
