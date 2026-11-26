@@ -44,6 +44,8 @@ class ContactController extends Controller
         $filter = $request->string('filter')->toString() ?: 'tutti';
         $search = trim($request->string('search')->toString());
         $tag = trim($request->string('tag')->toString());
+        $from = Contact::validDay($request->string('from')->toString());
+        $to = Contact::validDay($request->string('to')->toString());
         $sortKey = $request->string('sort')->toString() ?: 'created';
         $dir = $request->string('dir')->toString() === 'asc' ? 'asc' : 'desc';
 
@@ -65,6 +67,8 @@ class ContactController extends Controller
         if ($tag !== '') {
             $query->whereHas('tags', fn ($q) => $q->where('name', $tag));
         }
+
+        $query->betweenDays('created_at', $from, $to);
 
         $contacts = $query
             ->orderBy($sortColumn, $dir)
@@ -89,6 +93,8 @@ class ContactController extends Controller
                 'filter' => $filter,
                 'search' => $search,
                 'tag' => $tag,
+                'from' => $from,
+                'to' => $to,
                 'sort' => $sortKey,
                 'dir' => $dir,
             ],

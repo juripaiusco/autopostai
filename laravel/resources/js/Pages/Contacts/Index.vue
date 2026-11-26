@@ -9,6 +9,9 @@ import PageHeader from '@/Components/Layout/PageHeader.vue';
 import FilterTabs from '@/Components/UI/FilterTabs.vue';
 import SearchInput from '@/Components/UI/SearchInput.vue';
 import ComboboxSelect from '@/Components/UI/ComboboxSelect.vue';
+import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
+import FilterMenu from '@/Components/UI/FilterMenu.vue';
+import { rangeLabel } from '@/lib/dateRange';
 import SortableTh from '@/Components/UI/SortableTh.vue';
 import Pagination from '@/Components/UI/Pagination.vue';
 import { useTableFilters } from '@/Composables/useTableFilters';
@@ -45,11 +48,41 @@ function setTag(value) {
     reload({ tag: value, page: undefined });
 }
 
+// Periodo sulla data di creazione (colonna «Creato»): solo date passate.
+const range = computed(() => ({ from: props.filters.from, to: props.filters.to }));
+
+function setRange({ from, to }) {
+    reload({ from: from || undefined, to: to || undefined, page: undefined });
+}
+
+// Filtri attivi → badge sul bottone «Filtri» e chip rimovibili sotto la barra.
+const activeFilters = computed(() => {
+    const f = props.filters;
+    const list = [];
+    if (f.filter && f.filter !== 'tutti') {
+        list.push({ id: 'status', label: 'Stato', value: TABS.value.find((t) => t.id === f.filter)?.label ?? f.filter, clear: { filter: 'tutti' } });
+    }
+    if (f.tag) list.push({ id: 'tag', label: 'Tag', value: f.tag, clear: { tag: undefined } });
+    if (f.from || f.to) list.push({ id: 'range', label: 'Creati', value: rangeLabel(f.from, f.to, { future: false }), clear: { from: undefined, to: undefined } });
+    return list;
+});
+
+const hasQuery = computed(() => Boolean(props.filters.search) || activeFilters.value.length > 0);
+
+function removeFilter(chip) {
+    reload({ ...chip.clear, page: undefined });
+}
+
+function clearAll() {
+    search.value = '';
+    reload({ search: '', filter: 'tutti', tag: undefined, from: undefined, to: undefined, page: undefined });
+}
+
 const deleteTarget = ref(null);
 const deleting = ref(false);
 const deleteError = ref(null);
 const colSpan = computed(() => (props.showAccount ? 7 : 6));
-const listKey = computed(() => `${props.filters.filter}-${props.filters.search}-${props.filters.tag}-${props.filters.sort}-${props.filters.dir}-${props.contacts.current_page}`);
+const listKey = computed(() => `${props.filters.filter}-${props.filters.search}-${props.filters.tag}-${props.filters.from}-${props.filters.to}-${props.filters.sort}-${props.filters.dir}-${props.contacts.current_page}`);
 
 function openDelete(c) {
     deleteTarget.value = c;
@@ -87,16 +120,35 @@ function confirmDelete(id) {
                 <Icon name="plus" :size="17" />Nuovo contatto
             </a>
 
-            <FilterTabs :model-value="filters.filter" :tabs="TABS" @update:model-value="setFilter" />
-
             <SearchInput v-model="search" placeholder="Cerca email o nome…" @clear="clearSearch" />
 
-            <div v-if="availableTags.length" class="list-toolbar__filter">
-                <ComboboxSelect id="ct-tag-filter" :model-value="filters.tag ?? ''" :options="tagOptions"
-                    :option-label="(o) => o?.name ?? ''" :filter-keys="['name']"
-                    placeholder="Cerca tag…" empty-text="Nessun tag trovato"
-                    @update:model-value="setTag" />
-            </div>
+            <FilterMenu :count="activeFilters.length">
+                <div class="filter-menu__group">
+                    <span class="filter-menu__label">Stato</span>
+                    <FilterTabs :model-value="filters.filter" :tabs="TABS" @update:model-value="setFilter" />
+                </div>
+                <div v-if="availableTags.length" class="filter-menu__group">
+                    <label class="filter-menu__label" for="ct-tag-filter">Tag</label>
+                    <ComboboxSelect id="ct-tag-filter" :model-value="filters.tag ?? ''" :options="tagOptions"
+                        :option-label="(o) => o?.name ?? ''" :filter-keys="['name']"
+                        placeholder="Cerca tag…" empty-text="Nessun tag trovato"
+                        @update:model-value="setTag" />
+                </div>
+                <div class="filter-menu__group">
+                    <span class="filter-menu__label">Creati nel periodo</span>
+                    <DateRangePicker :model-value="range" :future="false" @update:model-value="setRange" />
+                </div>
+            </FilterMenu>
+        </div>
+
+        <div v-if="activeFilters.length" class="filter-chips">
+            <span v-for="chip in activeFilters" :key="chip.id" class="filter-chip">
+                {{ chip.label }}: <b>{{ chip.value }}</b>
+                <button type="button" class="filter-chip__remove" :aria-label="`Rimuovi filtro ${chip.label}`" @click="removeFilter(chip)">
+                    <Icon name="x" :size="12" />
+                </button>
+            </span>
+            <button type="button" class="list-footer__clear" @click="clearAll">Cancella tutto</button>
         </div>
 
         <div class="card table-wrap">
@@ -126,9 +178,12 @@ function confirmDelete(id) {
                         <tr>
                             <td :colspan="colSpan" class="table-empty">
                                 <Icon name="contacts" :size="32" class="table-empty__icon" />
-                                <template v-if="filters.search">
-                                    <div class="table-empty__text">Nessun risultato per «{{ filters.search }}»</div>
-                                    <button type="button" class="list-footer__clear" @click="clearSearch">Cancella ricerca</button>
+                                <template v-if="hasQuery">
+                                    <div class="table-empty__text">
+                                        <template v-if="filters.search">Nessun risultato per «{{ filters.search }}»{{ activeFilters.length ? ' con questi filtri' : '' }}</template>
+                                        <template v-else>Nessun contatto con questi filtri</template>
+                                    </div>
+                                    <button type="button" class="list-footer__clear" @click="clearAll">Cancella filtri</button>
                                 </template>
                                 <div v-else class="table-empty__text">Nessun contatto trovato</div>
                             </td>
@@ -164,12 +219,12 @@ function confirmDelete(id) {
 
             <div v-if="contacts.data.length > 0" class="list-footer">
                 <span class="list-footer__info">
-                    {{ contacts.total }} {{ contacts.total === 1 ? 'contatto' : 'contatti' }}{{ filters.search ? ' trovati' : '' }}
+                    {{ contacts.total }} {{ contacts.total === 1 ? 'contatto' : 'contatti' }}{{ hasQuery ? ' trovati' : '' }}
                 </span>
 
                 <Pagination :links="contacts.links" />
 
-                <button v-if="filters.search" class="list-footer__clear" @click="clearSearch">
+                <button v-if="hasQuery" class="list-footer__clear" @click="clearAll">
                     Cancella filtro
                 </button>
             </div>

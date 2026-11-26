@@ -36,6 +36,16 @@ it('hides contact tools from users without the SMTP newsletter', function () {
     FaPer3Server::actingAs(withMcp($alice->fresh(), 'write'))->tool(ListContacts::class, [])->assertNotRegistered();
 });
 
+it('list_contacts filters by creation day', function () {
+    $admin = User::factory()->create(['parent_id' => null]);
+    $account = mcpSmtpAccount($admin);
+    Contact::factory()->create(['user_id' => $account->id, 'email' => 'vecchio@example.com', 'created_at' => '2026-10-15 10:00:00']);
+    Contact::factory()->create(['user_id' => $account->id, 'email' => 'nuovo@example.com', 'created_at' => '2026-11-15 10:00:00']);
+
+    FaPer3Server::actingAs(withMcp($account, 'read'))->tool(ListContacts::class, ['from' => '2026-11-01', 'to' => '2026-11-30'])
+        ->assertOk()->assertSee('nuovo@example.com')->assertDontSee('vecchio@example.com');
+});
+
 it('create_contact adds a contact with mcp as consent source and tags', function () {
     $admin = User::factory()->create(['parent_id' => null]);
     $account = mcpSmtpAccount($admin);

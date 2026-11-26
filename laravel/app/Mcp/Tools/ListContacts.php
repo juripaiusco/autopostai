@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_contacts')]
 #[Title('Contatti newsletter')]
-#[Description('Contatti della newsletter SMTP (modulo Contatti): conteggi per stato, filtro per stato/tag, ricerca per e-mail, nome o cognome, paginazione. Disponibile solo per gli account con newsletter SMTP attiva.')]
+#[Description('Contatti della newsletter SMTP (modulo Contatti): conteggi per stato, filtro per stato/tag/giorno di creazione (from/to), ricerca per e-mail, nome o cognome, paginazione. Disponibile solo per gli account con newsletter SMTP attiva.')]
 #[IsReadOnly]
 class ListContacts extends Tool
 {
@@ -34,6 +34,8 @@ class ListContacts extends Tool
             'status' => ['nullable', Rule::in(self::STATUSES)],
             'tag' => ['nullable', 'string', 'max:255'],
             'search' => ['nullable', 'string', 'max:255'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -59,6 +61,7 @@ class ListContacts extends Tool
         if (($data['tag'] ?? '') !== '') {
             $query->whereHas('tags', fn ($q) => $q->where('name', $data['tag']));
         }
+        $query->betweenDays('created_at', $data['from'] ?? null, $data['to'] ?? null);
 
         $contacts = $query->orderByDesc('created_at')
             ->paginate($data['per_page'] ?? 50, ['*'], 'page', $data['page'] ?? 1);
@@ -92,6 +95,8 @@ class ListContacts extends Tool
             'status' => $schema->string()->enum(self::STATUSES),
             'tag' => $schema->string()->description('Nome del tag.'),
             'search' => $schema->string()->description("Parte dell'indirizzo e-mail, del nome o del cognome."),
+            'from' => $schema->string()->description('Creati dal giorno (YYYY-MM-DD, incluso).'),
+            'to' => $schema->string()->description('Creati fino al giorno (YYYY-MM-DD, incluso).'),
             'page' => $schema->integer()->min(1),
             'per_page' => $schema->integer()->min(1)->max(100)->description('Default: 50.'),
         ];

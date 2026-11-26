@@ -384,12 +384,31 @@ a.ch-chip:focus-visible{ outline: 2px solid var(--ch-hue, var(--g500)); outline-
 /* Toolbar lista */
 .list-toolbar{ display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 .list-toolbar .search-box{ margin-left: auto; }
-/* Filtro a tendina (ComboboxSelect) accanto al cerca: stessa altezza/bordo della search-box.
-   padding-right lasciato al componente (spazio per la freccia). */
-.list-toolbar__filter{ width: 150px; flex-shrink: 0; }
-/* Con il filtro accanto il cerca cede 40px, cosi' tutto resta su una riga. */
-.list-toolbar .search-box:has(+ .list-toolbar__filter){ min-width: 200px; }
-.list-toolbar__filter .control{ padding-top: 8px; padding-bottom: 8px; padding-left: 12px; font-size: 13.5px; border-color: var(--g200); box-shadow: none; }
+/* Bottone «Filtri» (FilterMenu): stessa altezza/bordo della search-box; pannello a tendina
+   allineato al bordo destro del bottone (il bordo è sul trigger, non sul root). */
+.filter-menu{ position: relative; display: flex; }
+.filter-menu__trigger{ display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius); font-family: var(--font-ui); font-size: 13.5px; color: var(--g600); cursor: pointer; white-space: nowrap; }
+.filter-menu__trigger svg{ color: var(--g400); }
+.filter-menu--active .filter-menu__trigger{ border-color: var(--sky-200); color: var(--sky-strong); font-weight: 600; }
+.filter-menu--active .filter-menu__trigger svg{ color: var(--sky-strong); }
+.filter-menu__count{ min-width: 18px; padding: 1px 5px; text-align: center; font-size: 11px; font-weight: 700; border-radius: 9999px; background: var(--sky-200); color: var(--sky-strong); }
+.filter-menu__panel{ position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 14px; padding: 14px; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.filter-menu__group{ display: flex; flex-direction: column; gap: 6px; }
+.filter-menu__label{ font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--g500); }
+.filter-menu .filter-tabs{ flex-wrap: wrap; gap: 6px; padding: 0; border: none; background: none; }
+.filter-menu .filter-tab{ padding: 5px 10px; border: 1px solid var(--g200); }
+.filter-menu .filter-tab--active{ border-color: var(--sky-200); }
+.filter-menu .date-range{ width: 100%; }
+.filter-menu .date-range__trigger{ flex: 1; }
+/* ComboboxSelect nel pannello: stessa altezza/bordo dei campi accanto. */
+.filter-menu .control{ padding-top: 8px; padding-bottom: 8px; padding-left: 12px; font-size: 13.5px; border-color: var(--g200); box-shadow: none; }
+
+/* Filtri attivi come chip rimovibili, sotto la barra. */
+.filter-chips{ display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: -10px 0 16px; }
+.filter-chip{ display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border: 1px solid var(--sky-200); border-radius: 9999px; background: var(--sky-50); color: var(--sky-strong); font-size: 12.5px; }
+.filter-chip b{ font-weight: 600; }
+.filter-chip__remove{ display: flex; padding: 2px; border: none; border-radius: 9999px; background: none; color: inherit; cursor: pointer; }
+.filter-chip__remove:hover{ background: var(--sky-100); }
 
 /* Tabs segmentate con count */
 .filter-tabs{ display: flex; gap: 4px; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius); padding: 3px; }
@@ -762,7 +781,8 @@ a.notif-item:hover{ background: var(--g50); }
     .list-toolbar .filter-tabs::-webkit-scrollbar{ display: none; }
     .list-toolbar .filter-tab{ flex: 0 0 auto; white-space: nowrap; }
     .list-toolbar .search-box{ margin-left: 0; width: 100%; min-width: 0; }
-    .list-toolbar__filter{ width: 100%; }
+    .filter-menu__trigger{ width: 100%; }
+    .filter-menu__panel{ left: 0; right: 0; width: auto; }
 
     .icon-btn--ghost{ width: 40px; height: 40px; }
 

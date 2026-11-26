@@ -227,3 +227,24 @@ test('index search matches first or last name as well as email', function () {
         ->where('contacts.data.0.name', 'Giulia Bianchi')
     );
 });
+
+test('index filters by creation day range', function () {
+    $admin = User::factory()->create(['parent_id' => null]);
+    $account = makeSmtpCustomAccount($admin);
+    $make = fn (string $email, string $at) => Contact::factory()->create(['user_id' => $account->id, 'email' => $email, 'created_at' => $at]);
+    $make('ottobre@example.com', '2026-10-31 23:00:00');
+    $make('primo@example.com', '2026-11-01 08:00:00');
+    $make('fine@example.com', '2026-11-30 22:00:00');
+
+    $this->actingAs($account)->get(route('contacts', ['from' => '2026-11-01', 'to' => '2026-11-30']))->assertInertia(fn (Assert $page) => $page
+        ->has('contacts.data', 2)
+        ->where('filters.from', '2026-11-01')
+        ->where('filters.to', '2026-11-30')
+        ->where('counts.tutti', 3)
+    );
+
+    $this->actingAs($account)->get(route('contacts', ['from' => '2026-11-31']))->assertInertia(fn (Assert $page) => $page
+        ->has('contacts.data', 3)
+        ->where('filters.from', null)
+    );
+});
