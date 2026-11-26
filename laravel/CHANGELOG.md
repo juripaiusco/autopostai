@@ -8,7 +8,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 ### Novità
 - Su computer e tablet il menu laterale si può comprimere lasciando solo le icone: liste e tabelle, come quella dei post, hanno più spazio. La scelta viene ricordata.
 - Nella lista post (per data di pubblicazione), nelle notifiche e nei contatti (per data di creazione) puoi filtrare per periodo: scorciatoie come «Ultimi 7 giorni» o «Questo mese», oppure un intervallo scelto sul calendario.
-- In dashboard scegli il periodo dei numeri in alto a destra (ultimi 7, 30 o 90 giorni, questo mese, mese scorso, quest'anno o date a scelta): indicatori, confronto col periodo precedente e dati per canale si aggiornano.
+- In dashboard scegli il periodo in alto a destra (di partenza quest'anno; poi ultimi 7, 30 o 90 giorni, questo mese, mese scorso o date a scelta): indicatori, confronto col periodo precedente, grafico «Andamento comunicazione» (per giorno, settimana o mese a seconda della durata) e dati per canale si aggiornano.
 
 ### Miglioramenti
 - Nei contatti i filtri (stato, tag, periodo) sono raccolti in un unico bottone «Filtri»: la barra è più pulita e i filtri attivi si vedono sotto, ognuno si toglie con un tocco.

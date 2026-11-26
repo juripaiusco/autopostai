@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Dashboard fase 1: metriche vere da dati interni (niente visualizzazioni).
- * Periodo di default 90 giorni (filtro ?from=&to=), variazione sul periodo precedente di pari durata.
+ * Periodo di default: anno corrente (filtro ?from=&to=), variazione sul periodo precedente di pari durata.
  */
 class DashboardMetricsTest extends TestCase
 {
@@ -69,12 +69,13 @@ class DashboardMetricsTest extends TestCase
 
     public function test_trend_compares_with_previous_period_and_is_null_without_history(): void
     {
+        $this->travelTo('2026-11-26 12:00:00');
         $admin = User::factory()->create(['parent_id' => null]);
         $user = User::factory()->create(['parent_id' => $admin->id]);
 
         $this->published($user, ['facebook' => '1_1'], 5);
         $this->published($user, ['facebook' => '1_2'], 10);
-        $this->published($user, ['facebook' => '1_3'], 120); // periodo precedente
+        $this->published($user, ['facebook' => '1_3'], 400); // anno precedente
 
         $m = $this->metrics($user);
 
@@ -84,16 +85,41 @@ class DashboardMetricsTest extends TestCase
         $this->assertCount(7, $m['stats']['posts']['spark']);
     }
 
-    public function test_monthly_series_covers_twelve_months_ending_now(): void
+    public function test_default_series_is_monthly_over_this_year(): void
     {
+        $this->travelTo('2026-11-26 12:00:00');
         $admin = User::factory()->create(['parent_id' => null]);
         $user = User::factory()->create(['parent_id' => $admin->id]);
         $this->published($user, ['facebook' => '1_1'], 0);
 
-        $monthly = $this->metrics($user)['monthly'];
+        $m = $this->metrics($user);
 
-        $this->assertCount(12, $monthly);
-        $this->assertSame(1, $monthly[11]['posts']);
+        $this->assertSame('month', $m['granularity']);
+        $this->assertCount(12, $m['series']);
+        $this->assertSame(['label' => 'Nov', 'title' => 'Novembre 2026', 'posts' => 1, 'comments' => 0], $m['series'][10]);
+        $this->assertSame('Gen', $m['series'][0]['label']);
+    }
+
+    public function test_series_granularity_follows_period_length(): void
+    {
+        $this->travelTo('2026-11-26 12:00:00');
+        $user = User::factory()->create(['parent_id' => null]);
+        $this->published($user, ['facebook' => '1_1'], 3); // 23 nov
+
+        $daily = $this->metrics($user, ['from' => '2026-11-17', 'to' => '2026-11-26']);
+        $this->assertSame('day', $daily['granularity']);
+        $this->assertCount(10, $daily['series']);
+        $this->assertSame(['label' => '23 nov', 'title' => '23 nov 2026', 'posts' => 1, 'comments' => 0], $daily['series'][6]);
+
+        $weekly = $this->metrics($user, ['from' => '2026-10-01', 'to' => '2026-11-26']); // 57 giorni
+        $this->assertSame('week', $weekly['granularity']);
+        $this->assertCount(9, $weekly['series']); // 8 settimane piene + 1 giorno
+        $this->assertSame('1–7 ott 2026', $weekly['series'][0]['title']);
+        $this->assertSame('26 nov 2026', $weekly['series'][8]['title']);
+        $this->assertSame(1, array_sum(array_column($weekly['series'], 'posts')));
+
+        $multiYear = $this->metrics($user, ['from' => '2025-12-01', 'to' => '2026-11-30']);
+        $this->assertSame(['Dic 25', 'Gen 26'], array_column(array_slice($multiYear['series'], 0, 2), 'label'));
     }
 
     public function test_newsletter_opens_are_counted_for_the_newsletter_channel(): void
@@ -121,15 +147,14 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(1, $this->metrics($admin)['stats']['posts']['value']);
     }
 
-    public function test_default_period_is_last_ninety_days(): void
+    public function test_default_period_is_this_year(): void
     {
+        $this->travelTo('2026-11-26 12:00:00');
         $user = User::factory()->create(['parent_id' => null]);
 
         $period = $this->metrics($user)['period'];
 
-        $this->assertSame(now()->subDays(89)->toDateString(), $period['from']);
-        $this->assertSame(now()->toDateString(), $period['to']);
-        $this->assertSame(90, $period['days']);
+        $this->assertSame(['from' => '2026-01-01', 'to' => '2026-12-31', 'days' => 365], $period);
         $this->assertSame($period, $this->metrics($user, ['from' => '2026-02-30', 'to' => 'oggi'])['period']);
     }
 
@@ -156,6 +181,7 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(100, $m['stats']['posts']['trend']);
         $this->assertSame(2, array_sum($m['stats']['posts']['spark']));
         $this->assertSame(2, collect($m['channels'])->firstWhere('id', 'facebook')['posts']);
-        $this->assertCount(12, $m['monthly']); // la serie mensile non segue il filtro
+        $this->assertSame('day', $m['granularity']); // anche il grafico segue il filtro
+        $this->assertCount(10, $m['series']);
     }
 }

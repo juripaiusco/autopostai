@@ -18,15 +18,16 @@ use Illuminate\Support\Collection;
  *
  * Le aggregazioni per periodo/mese/settimana si fanno in PHP e non in SQL:
  * niente funzioni data specifiche di MariaDB (i test girano su SQLite) e i
- * volumi (12 mesi di un account o di un manager) restano piccoli.
+ * volumi (un anno o poco più di un account o di un manager) restano piccoli.
  */
 class DashboardMetrics
 {
-    /** Periodo di default (filtro dashboard assente o non valido). */
-    public const PERIOD_DAYS = 90;
     private const SPARK_POINTS = 7;
-    private const MONTHS = 12;
+    /** Granularità della serie «Andamento comunicazione» in base alla durata del periodo. */
+    private const DAILY_MAX_DAYS = 31;
+    private const WEEKLY_MAX_DAYS = 120;
     private const MONTHS_IT = [1 => 'Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+    private const MONTHS_IT_LONG = [1 => 'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
 
     private Carbon $now;
 
@@ -36,7 +37,7 @@ class DashboardMetrics
 
     /**
      * $from/$to: giorni Y-m-d del filtro dashboard (inclusi). Assenti o non
-     * validi → ultimi PERIOD_DAYS giorni fino a oggi; invertiti → scambiati.
+     * validi → anno corrente (1 gen – 31 dic); invertiti → scambiati.
      */
     public function __construct(private User $me, private ?int $scopedUserId = null, ?string $from = null, ?string $to = null)
     {
@@ -45,8 +46,8 @@ class DashboardMetrics
         $from = Post::validDay($from);
         $to = Post::validDay($to);
         if ($from === null || $to === null) {
-            $to = $this->now->toDateString();
-            $from = $this->now->copy()->subDays(self::PERIOD_DAYS - 1)->toDateString();
+            $from = $this->now->copy()->startOfYear()->toDateString();
+            $to = $this->now->copy()->endOfYear()->toDateString();
         }
         if ($from > $to) {
             [$from, $to] = [$to, $from];
@@ -73,10 +74,8 @@ class DashboardMetrics
 
     public function toArray(): array
     {
-        // Eventi da caricare: il più vecchio tra serie mensile (12 mesi) e
-        // periodo precedente a quello scelto (per il trend).
-        $from = $this->now->copy()->subMonths(self::MONTHS)->startOfMonth()
-            ->min($this->start->copy()->subDays($this->days()));
+        // Eventi da caricare: dal periodo precedente a quello scelto (trend).
+        $from = $this->start->copy()->subDays($this->days());
 
         // Una riga per ogni uscita post×canale (il canale ha un id remoto).
         $outputs = $this->posts()
@@ -110,7 +109,8 @@ class DashboardMetrics
                 'comments' => $this->stat($received),
                 'replies' => $this->stat($replies),
             ],
-            'monthly' => $this->monthly($postsOut, $received),
+            'granularity' => $this->granularity(),
+            'series' => $this->series($postsOut, $received),
             'channels' => collect(array_keys(User::CHANNELS))->map(fn ($id) => [
                 'id' => $id,
                 'posts' => $this->between($outputs->where('channel', $id), $start)->count(),
@@ -158,20 +158,63 @@ class DashboardMetrics
         ];
     }
 
-    private function monthly(Collection $posts, Collection $comments): array
+    /** day (≤ 31 giorni) · week (≤ 120) · month. */
+    private function granularity(): string
     {
-        $months = [];
-        for ($m = self::MONTHS - 1; $m >= 0; $m--) {
-            $from = $this->now->copy()->startOfMonth()->subMonths($m);
-            $to = $from->copy()->addMonth();
-            $months[] = [
-                'month' => self::MONTHS_IT[$from->month],
+        return match (true) {
+            $this->days() <= self::DAILY_MAX_DAYS => 'day',
+            $this->days() <= self::WEEKLY_MAX_DAYS => 'week',
+            default => 'month',
+        };
+    }
+
+    /**
+     * Serie «Andamento comunicazione» sul periodo scelto: un punto per giorno,
+     * per blocco di 7 giorni dall'inizio periodo (ultimo anche parziale) o per
+     * mese di calendario tagliato ai bordi del periodo.
+     * Ogni punto: label (asse), title (tooltip), posts, comments.
+     */
+    private function series(Collection $posts, Collection $comments): array
+    {
+        $granularity = $this->granularity();
+        $multiYear = $this->start->year !== $this->end->copy()->subDay()->year;
+        $points = [];
+
+        $cursor = $granularity === 'month' ? $this->start->copy()->startOfMonth() : $this->start->copy();
+        while ($cursor < $this->end) {
+            $next = match ($granularity) {
+                'day' => $cursor->copy()->addDay(),
+                'week' => $cursor->copy()->addDays(7),
+                'month' => $cursor->copy()->addMonth(),
+            };
+            $from = $cursor->max($this->start);
+            $to = $next->min($this->end);
+            $last = $to->copy()->subDay();
+
+            [$label, $title] = match ($granularity) {
+                'day' => [$this->dayLabel($from), $this->dayLabel($from, true)],
+                'week' => [$this->dayLabel($from), $from->isSameDay($last)
+                    ? $this->dayLabel($from, true)
+                    : $from->day.($from->month === $last->month ? '' : ' '.strtolower(self::MONTHS_IT[$from->month])).'–'.$this->dayLabel($last, true)],
+                'month' => [self::MONTHS_IT[$from->month].($multiYear ? ' '.$from->format('y') : ''), self::MONTHS_IT_LONG[$from->month].' '.$from->year],
+            };
+
+            $points[] = [
+                'label' => $label,
+                'title' => $title,
                 'posts' => $this->between($posts, $from, $to)->count(),
                 'comments' => $this->between($comments, $from, $to)->count(),
             ];
+            $cursor = $next;
         }
 
-        return $months;
+        return $points;
+    }
+
+    /** «3 nov» o, con anno, «3 nov 2026». */
+    private function dayLabel(Carbon $day, bool $withYear = false): string
+    {
+        return $day->day.' '.strtolower(self::MONTHS_IT[$day->month]).($withYear ? ' '.$day->year : '');
     }
 
     /** Aperture tracciate dal pixel: solo newsletter SMTP custom. */

@@ -139,7 +139,7 @@ it('get_dashboard_metrics returns the dashboard figures', function () {
 
     FaPer3Server::actingAs(withMcp($alice))->tool(GetDashboardMetrics::class)
         ->assertOk()
-        ->assertSee(['"period"', 'stats', 'monthly', 'channels']);
+        ->assertSee(['"period"', 'stats', 'series', 'granularity', 'channels']);
 
     FaPer3Server::actingAs(withMcp($alice))->tool(GetDashboardMetrics::class, ['from' => '2026-11-01', 'to' => '2026-11-30'])
         ->assertOk()->assertSee('"from":"2026-11-01","to":"2026-11-30","days":30');

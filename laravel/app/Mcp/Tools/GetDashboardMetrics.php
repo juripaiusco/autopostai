@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_dashboard_metrics')]
 #[Title('KPI dashboard')]
-#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI nel periodo scelto (from/to, default ultimi 90 giorni) con trend sul periodo precedente di pari durata e andamento in 7 tratti, serie mensile di 12 mesi, ripartizione per canale (aperture newsletter incluse).')]
+#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI nel periodo scelto (from/to, default anno corrente) con trend sul periodo precedente di pari durata e andamento in 7 tratti, serie pubblicazioni/commenti sul periodo (series, granularity day/week/month in base alla durata), ripartizione per canale (aperture newsletter incluse).')]
 #[IsReadOnly]
 class GetDashboardMetrics extends Tool
 {
@@ -36,7 +36,7 @@ class GetDashboardMetrics extends Tool
     {
         return [
             'account_id' => $this->accountIdSchema($schema),
-            'from' => $schema->string()->description('Inizio periodo (YYYY-MM-DD, incluso). Va dato insieme a to; default ultimi 90 giorni.'),
+            'from' => $schema->string()->description('Inizio periodo (YYYY-MM-DD, incluso). Va dato insieme a to; default 1 gennaio dell\'anno corrente.'),
             'to' => $schema->string()->description('Fine periodo (YYYY-MM-DD, inclusa).'),
         ];
     }

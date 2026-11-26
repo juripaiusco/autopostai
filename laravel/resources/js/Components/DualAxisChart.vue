@@ -4,8 +4,9 @@ import { bezierPath } from '@/data/chartHelpers';
 import { fmtNum } from '@/data/dashboardMock';
 import Icon from '@/Components/Icon.vue';
 
-// data: [{ month, posts, comments }] — pubblicazioni (asse sx) e commenti
-// ricevuti (asse dx) per mese, dati reali da DashboardMetrics.
+// data: [{ label, title?, posts, comments }] — pubblicazioni (asse sx) e
+// commenti ricevuti (asse dx) per giorno/settimana/mese del periodo scelto,
+// dati reali da DashboardMetrics. label = asse X, title = tooltip.
 const props = defineProps({
     data: { type: Array, required: true },
 });
@@ -22,11 +23,21 @@ const hover = ref(null);
 watch(() => props.data, () => { hover.value = null; });
 
 const n = computed(() => props.data.length);
-// Math.max(1, …): con tutti i mesi a zero niente divisione per zero.
-const maxV = computed(() => Math.max(1, ...props.data.map((d) => d.posts)) * 1.12);
-const maxC = computed(() => Math.max(1, ...props.data.map((d) => d.comments)) * 1.18);
+// Tetto dell'asse: margine sopra il massimo, arrotondato a un multiplo di 4
+// così le 4 tacche sono intere e distinte (niente «2, 2, 1, 1» con valori
+// piccoli, es. serie giornaliere). Minimo 4: con tutto a zero niente /0.
+const niceTop = (max, headroom) => 4 * Math.max(1, Math.ceil((max * headroom) / 4));
+const maxV = computed(() => niceTop(Math.max(0, ...props.data.map((d) => d.posts)), 1.12));
+const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => d.comments)), 1.18));
 
-const xOf = (i) => PL + (i / (n.value - 1)) * IW;
+// Un solo punto (periodo di un giorno): al centro.
+const xOf = (i) => (n.value > 1 ? PL + (i / (n.value - 1)) * IW : PL + IW / 2);
+
+// Etichette asse X diradate con molti punti (es. 31 giorni): una ogni `step`,
+// sempre la prima e l'ultima. Su schermi stretti ancora meno.
+const maxLabels = typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches ? 6 : 12;
+const labelStep = computed(() => Math.max(1, Math.ceil(n.value / maxLabels)));
+const showLabel = (i) => i === 0 || i === n.value - 1 ? true : i % labelStep.value === 0 && n.value - 1 - i >= labelStep.value / 2;
 const yV = (v) => PT + IH - (v / maxV.value) * IH;
 const yC = (c) => PT + IH - (c / maxC.value) * IH;
 
@@ -127,9 +138,10 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                   font-size="9.5" fill="var(--sky-strong)" font-weight="600">post</text>
             <text :x="W - PR + 8" :y="PT - 6" text-anchor="start"
                   font-size="9.5" fill="var(--primary)" font-weight="600">comm.</text>
-            <text v-for="(d, i) in data" :key="'m' + i"
-                  :x="xOf(i)" :y="H - 8" text-anchor="middle"
-                  font-size="11" fill="var(--g400)">{{ d.month }}</text>
+            <template v-for="(d, i) in data" :key="'m' + i">
+                <text v-if="showLabel(i)" :x="xOf(i)" :y="H - 8" text-anchor="middle"
+                      font-size="11" fill="var(--g400)">{{ d.label }}</text>
+            </template>
 
             <!-- Chart data: clip-revealed left to right -->
             <path :d="areaPath" fill="url(#dualFill)" clip-path="url(#chartReveal)" />
@@ -138,6 +150,12 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
             <path :d="commentsLine" fill="none" stroke="var(--primary)" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"
                   stroke-dasharray="5 3" clip-path="url(#chartReveal)" />
+
+            <!-- Un solo punto (periodo di un giorno): le linee non si vedono, mostra i punti. -->
+            <template v-if="n === 1">
+                <circle :cx="postsPts[0][0]" :cy="postsPts[0][1]" r="4.5" fill="var(--sky)" />
+                <circle :cx="commentsPts[0][0]" :cy="commentsPts[0][1]" r="4" fill="var(--primary)" />
+            </template>
 
             <template v-if="hover !== null">
                 <line :x1="xOf(hover)" :x2="xOf(hover)" :y1="PT" :y2="PT + IH"
@@ -150,7 +168,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
         </svg>
 
         <div v-if="hd" class="dual-tooltip" :style="{ left: tooltipLeft }">
-            <div class="dual-tooltip__month">{{ hd.month }}</div>
+            <div class="dual-tooltip__month">{{ hd.title ?? hd.label }}</div>
             <div class="dual-tooltip__row">
                 <Icon name="calendar" :size="12" style="color: #7dd3fc; flex-shrink: 0" />
                 <span style="color: #94a3b8">Pubblicazioni</span>

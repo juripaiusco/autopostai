@@ -36,6 +36,7 @@ const s = computed(() => props.metrics.stats);
 // Area filtri in alto a destra: per ora solo il periodo. Preset adatti a un
 // andamento (niente "oggi"/futuro), sempre valorizzato (non azzerabile).
 const PERIOD_PRESETS = ['last7', 'last30', 'last90', 'month', 'prevMonth', 'year'];
+const GRANULARITY = { day: 'per giorno', week: 'per settimana', month: 'per mese' };
 const range = computed(() => ({ from: props.metrics.period.from, to: props.metrics.period.to }));
 const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to));
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
@@ -86,8 +87,8 @@ function setRange({ from, to }) {
         </div>
 
         <div class="card card-pad dash-card">
-            <WidgetHeader title="Andamento comunicazione" sub="Pubblicazioni e commenti — ultimi 12 mesi" />
-            <DualAxisChart :data="metrics.monthly" />
+            <WidgetHeader title="Andamento comunicazione" :sub="`Pubblicazioni e commenti ${GRANULARITY[metrics.granularity]} · ${period}`" />
+            <DualAxisChart :data="metrics.series" />
         </div>
 
         <div class="dash-grid">
