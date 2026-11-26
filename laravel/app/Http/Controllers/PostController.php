@@ -47,6 +47,8 @@ class PostController extends Controller
         $search = trim($request->string('search')->toString());
         $sortKey = $request->string('sort')->toString() ?: 'publishedAt';
         $dir = $request->string('dir')->toString() === 'asc' ? 'asc' : 'desc';
+        $from = Post::validDay($request->string('from')->toString());
+        $to = Post::validDay($request->string('to')->toString());
 
         $sortable = [
             'title' => 'title',
@@ -54,7 +56,7 @@ class PostController extends Controller
         ];
         $sortColumn = $sortable[$sortKey] ?? 'published_at';
 
-        $query = $scope()->listFilter($filter);
+        $query = $scope()->listFilter($filter)->publishedBetween($from, $to);
 
         if ($search !== '') {
             $query->where('title', 'like', "%{$search}%");
@@ -102,6 +104,8 @@ class PostController extends Controller
                 'search' => $search,
                 'sort' => $sortKey,
                 'dir' => $dir,
+                'from' => $from,
+                'to' => $to,
             ],
             'counts' => $counts,
         ]);

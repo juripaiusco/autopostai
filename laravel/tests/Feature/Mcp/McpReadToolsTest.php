@@ -87,6 +87,19 @@ it('list_posts filters scheduled and drafts', function () {
         ->assertSee('Futuro')->assertDontSee('Bozza');
 });
 
+it('list_posts filters by publication date range', function () {
+    ['alice' => $alice] = mcpTree();
+    mcpPost($alice, ['title' => 'Bozza']);
+    mcpPost($alice, ['title' => 'Novembre', 'published_at' => '2026-11-15 10:00:00']);
+    mcpPost($alice, ['title' => 'Dicembre', 'published_at' => '2026-12-15 10:00:00']);
+
+    FaPer3Server::actingAs(withMcp($alice))->tool(ListPosts::class, ['from' => '2026-11-01', 'to' => '2026-11-30'])
+        ->assertOk()->assertSee('Novembre')->assertDontSee(['Dicembre', 'Bozza']);
+
+    FaPer3Server::actingAs(withMcp($alice))->tool(ListPosts::class, ['from' => '15/11/2026'])
+        ->assertHasErrors();
+});
+
 it('get_post shows details and marks comments as untrusted', function () {
     ['alice' => $alice] = mcpTree();
     $post = mcpPost($alice, ['title' => 'Dettaglio', 'ai_prompt_post' => 'Parla di mare']);

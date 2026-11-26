@@ -24,11 +24,11 @@ export function useTableFilters({ routeName, filters, debounce = 350 }) {
         // sort/dir): cosi' una pagina con filtri extra (es. Contatti: tag)
         // li porta avanti automaticamente ad ogni reload senza doverli
         // ripetere in ogni chiamata.
-        router.get(route(routeName), {
-            ...get(),
-            search: search.value,
-            ...extra,
-        }, { preserveState: true, preserveScroll: true, replace: true });
+        // I filtri a null (es. periodo non impostato) restano fuori dall'URL.
+        const params = Object.fromEntries(
+            Object.entries({ ...get(), search: search.value, ...extra }).filter(([, v]) => v !== null),
+        );
+        router.get(route(routeName), params, { preserveState: true, preserveScroll: true, replace: true });
     }
 
     function setFilter(id) {

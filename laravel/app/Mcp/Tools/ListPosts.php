@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_posts')]
 #[Title('Elenco post')]
-#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, ordinamento, paginazione. Per il dettaglio di un post usa get_post.')]
+#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, periodo di pubblicazione (from/to), ordinamento, paginazione. Per il dettaglio di un post usa get_post.')]
 #[IsReadOnly]
 class ListPosts extends Tool
 {
@@ -29,6 +29,8 @@ class ListPosts extends Tool
             'account_id' => ['nullable', 'integer'],
             'filter' => ['nullable', Rule::in(self::FILTERS)],
             'search' => ['nullable', 'string', 'max:255'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
             'sort' => ['nullable', Rule::in(array_keys(self::SORTABLE))],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'page' => ['nullable', 'integer', 'min:1'],
@@ -38,7 +40,8 @@ class ListPosts extends Tool
         $scope = fn () => Post::query()->visibleTo($this->me(), $this->scopedAccountId($request));
         $sortColumn = self::SORTABLE[$data['sort'] ?? 'published_at'];
 
-        $query = $scope()->listFilter($data['filter'] ?? 'tutti');
+        $query = $scope()->listFilter($data['filter'] ?? 'tutti')
+            ->publishedBetween($data['from'] ?? null, $data['to'] ?? null);
 
         if (($data['search'] ?? '') !== '') {
             $query->where('title', 'like', '%'.$data['search'].'%');
@@ -82,6 +85,8 @@ class ListPosts extends Tool
             'account_id' => $this->accountIdSchema($schema),
             'filter' => $schema->string()->enum(self::FILTERS)->description('Default: tutti.'),
             'search' => $schema->string()->description('Testo da cercare nel titolo.'),
+            'from' => $schema->string()->description('Data di pubblicazione dal giorno (YYYY-MM-DD, incluso). Esclude le bozze senza data.'),
+            'to' => $schema->string()->description('Data di pubblicazione fino al giorno (YYYY-MM-DD, incluso). Esclude le bozze senza data.'),
             'sort' => $schema->string()->enum(array_keys(self::SORTABLE))->description('Default: published_at.'),
             'direction' => $schema->string()->enum(['asc', 'desc'])->description('Default: desc.'),
             'page' => $schema->integer()->min(1),
