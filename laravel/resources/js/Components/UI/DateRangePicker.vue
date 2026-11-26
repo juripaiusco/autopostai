@@ -14,6 +14,8 @@ import Icon from '@/Components/Icon.vue';
 const props = defineProps({
     modelValue: { type: Object, default: () => ({ from: null, to: null }) },
     placeholder: { type: String, default: 'Tutte le date' },
+    // false = niente preset sul futuro (liste di sole date passate, es. Notifiche).
+    future: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -34,8 +36,8 @@ function presets() {
         { id: 'month', label: 'Questo mese', from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
         { id: 'prevMonth', label: 'Mese scorso', from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) },
         { id: 'year', label: "Quest'anno", from: iso(new Date(y, 0, 1)), to: iso(new Date(y, 11, 31)) },
-        { id: 'next7', label: 'Prossimi 7 giorni', from: iso(today), to: iso(addDays(today, 6)) },
-    ];
+        { id: 'next7', label: 'Prossimi 7 giorni', from: iso(today), to: iso(addDays(today, 6)), future: true },
+    ].filter((p) => props.future || !p.future);
 }
 
 const from = computed(() => props.modelValue?.from || null);

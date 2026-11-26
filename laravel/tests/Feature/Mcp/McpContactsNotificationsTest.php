@@ -193,3 +193,14 @@ it('notification tools only see the manager\'s own notifications', function () {
 
     expect(PushNotification::find($adminOnes->id))->not->toBeNull();
 });
+
+it('list_push_notifications filters by creation day', function () {
+    ['admin' => $admin] = mcpTree();
+    $old = PushNotification::create(['created_by_user_id' => $admin->id, 'audience' => 'all', 'title' => 'Vecchia', 'body' => 'b']);
+    $old->forceFill(['created_at' => '2026-10-15 10:00:00'])->save();
+    $new = PushNotification::create(['created_by_user_id' => $admin->id, 'audience' => 'all', 'title' => 'Recente', 'body' => 'b']);
+    $new->forceFill(['created_at' => '2026-11-15 10:00:00'])->save();
+
+    FaPer3Server::actingAs(withMcp($admin, 'read'))->tool(ListPushNotifications::class, ['from' => '2026-11-01', 'to' => '2026-11-30'])
+        ->assertOk()->assertSee('Recente')->assertDontSee('Vecchia');
+});

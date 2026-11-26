@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_push_notifications')]
 #[Title('Notifiche push')]
-#[Description('Archivio delle notifiche push inviate o in coda agli utenti di FaPer3 (admin: tutte, manager: le proprie), più a chi si possono mandare.')]
+#[Description('Archivio delle notifiche push inviate o in coda agli utenti di FaPer3 (admin: tutte, manager: le proprie), più a chi si possono mandare. Filtrabile per giorno di creazione (from/to).')]
 #[IsReadOnly]
 class ListPushNotifications extends Tool
 {
@@ -25,11 +25,14 @@ class ListPushNotifications extends Tool
     {
         $data = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         $me = $this->me();
         $notifications = PushNotification::query()
             ->visibleTo($me)
+            ->betweenDays('created_at', $data['from'] ?? null, $data['to'] ?? null)
             ->orderByDesc('id')
             ->paginate(20, ['*'], 'page', $data['page'] ?? 1);
 
@@ -49,6 +52,8 @@ class ListPushNotifications extends Tool
     {
         return [
             'page' => $schema->integer()->min(1),
+            'from' => $schema->string()->description('Create dal giorno (YYYY-MM-DD, incluso).'),
+            'to' => $schema->string()->description('Create fino al giorno (YYYY-MM-DD, incluso).'),
         ];
     }
 }

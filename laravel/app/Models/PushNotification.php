@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\FiltersByDay;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable(['created_by_user_id', 'user_id', 'audience', 'kind', 'title', 'body', 'url', 'sent_at', 'recipients_count'])]
 class PushNotification extends Model
 {
-    use HasFactory;
+    use FiltersByDay, HasFactory;
 
     protected function casts(): array
     {

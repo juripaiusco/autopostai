@@ -7,7 +7,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ### Novità
 - Su computer e tablet il menu laterale si può comprimere lasciando solo le icone: liste e tabelle, come quella dei post, hanno più spazio. La scelta viene ricordata.
-- Nella lista post puoi filtrare per periodo di pubblicazione: scorciatoie come «Ultimi 7 giorni» o «Questo mese», oppure un intervallo scelto sul calendario.
+- Nella lista post (per data di pubblicazione) e nelle notifiche (per data di creazione) puoi filtrare per periodo: scorciatoie come «Ultimi 7 giorni» o «Questo mese», oppure un intervallo scelto sul calendario.
 
 ## [2.4.0] — 2026-11-13
 

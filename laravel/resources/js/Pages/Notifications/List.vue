@@ -7,6 +7,7 @@ import ConfirmModal from '@/Components/ConfirmModal.vue';
 import PageHeader from '@/Components/Layout/PageHeader.vue';
 import Pagination from '@/Components/UI/Pagination.vue';
 import SearchInput from '@/Components/UI/SearchInput.vue';
+import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
 import { useTableFilters } from '@/Composables/useTableFilters';
 
 const props = defineProps({
@@ -16,10 +17,23 @@ const props = defineProps({
 
 const userName = computed(() => usePage().props.auth?.user?.name ?? '');
 
-const { search, clearSearch } = useTableFilters({
+const { search, reload, clearSearch } = useTableFilters({
     routeName: 'notifications',
     filters: () => props.filters,
 });
+
+const range = computed(() => ({ from: props.filters.from, to: props.filters.to }));
+const hasRange = computed(() => Boolean(props.filters.from || props.filters.to));
+const hasQuery = computed(() => Boolean(props.filters.search) || hasRange.value);
+
+function setRange({ from, to }) {
+    reload({ from: from || undefined, to: to || undefined, page: undefined });
+}
+
+function clearAll() {
+    search.value = '';
+    reload({ search: '', from: undefined, to: undefined, page: undefined });
+}
 
 const deleteTarget = ref(null);
 const deleting = ref(false);
@@ -59,6 +73,8 @@ function confirmDelete(id) {
             </a>
 
             <SearchInput v-model="search" placeholder="Cerca notifica…" @clear="clearSearch" />
+
+            <DateRangePicker :model-value="range" :future="false" @update:model-value="setRange" />
         </div>
 
         <div class="card table-wrap">
@@ -83,9 +99,12 @@ function confirmDelete(id) {
                     <tr>
                         <td colspan="5" class="table-empty">
                             <Icon name="bell" :size="32" class="table-empty__icon" />
-                            <template v-if="filters.search">
-                                <div class="table-empty__text">Nessun risultato per «{{ filters.search }}»</div>
-                                <button type="button" class="list-footer__clear" @click="clearSearch">Cancella ricerca</button>
+                            <template v-if="hasQuery">
+                                <div class="table-empty__text">
+                                    <template v-if="filters.search">Nessun risultato per «{{ filters.search }}»{{ hasRange ? ' nel periodo scelto' : '' }}</template>
+                                    <template v-else>Nessuna notifica nel periodo scelto</template>
+                                </div>
+                                <button type="button" class="list-footer__clear" @click="clearAll">Cancella filtri</button>
                             </template>
                             <div v-else class="table-empty__text">Nessuna notifica creata</div>
                         </td>
@@ -120,12 +139,12 @@ function confirmDelete(id) {
 
             <div v-if="notifications.data.length > 0" class="list-footer">
                 <span class="list-footer__info">
-                    {{ notifications.total }} {{ notifications.total === 1 ? 'notifica' : 'notifiche' }}{{ filters.search ? (notifications.total === 1 ? ' trovata' : ' trovate') : '' }}
+                    {{ notifications.total }} {{ notifications.total === 1 ? 'notifica' : 'notifiche' }}{{ hasQuery ? (notifications.total === 1 ? ' trovata' : ' trovate') : '' }}
                 </span>
 
                 <Pagination :links="notifications.links" />
 
-                <button v-if="filters.search" class="list-footer__clear" @click="clearSearch">
+                <button v-if="hasQuery" class="list-footer__clear" @click="clearAll">
                     Cancella filtro
                 </button>
             </div>

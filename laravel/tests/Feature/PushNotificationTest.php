@@ -64,6 +64,31 @@ class PushNotificationTest extends TestCase
             );
     }
 
+    public function test_date_range_filters_by_creation_day(): void
+    {
+        $admin = User::factory()->create(['parent_id' => null]);
+        $make = fn (string $title, string $at) => PushNotification::factory()->create(['created_by_user_id' => $admin->id, 'title' => $title, 'created_at' => $at]);
+        $make('Ottobre', '2026-10-31 23:00:00');
+        $make('Primo novembre', '2026-11-01 08:00:00');
+        $make('Fine novembre', '2026-11-30 22:00:00');
+
+        $this->actingAs($admin)
+            ->get(route('notifications', ['from' => '2026-11-01', 'to' => '2026-11-30']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('notifications.data', 2)
+                ->where('filters.from', '2026-11-01')
+                ->where('filters.to', '2026-11-30')
+            );
+
+        $this->actingAs($admin)
+            ->get(route('notifications', ['from' => '2026-13-01', 'to' => 'ieri']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('notifications.data', 3)
+                ->where('filters.from', null)
+                ->where('filters.to', null)
+            );
+    }
+
     public function test_manager_cannot_broadcast_to_all_only_to_children(): void
     {
         $admin = User::factory()->create(['parent_id' => null]);
