@@ -74,7 +74,7 @@ it('blocks foreign browser origins but accepts the app origin', function () {
 });
 
 it('accepts origins listed in MCP_ALLOWED_ORIGINS', function () {
-    config(['services.mcp.allowed_origins' => ['https://claude.ai']]);
+    config(['mcp.allowed_origins' => ['https://claude.ai']]);
     $user = mcpHttpUser();
     [, $plain] = McpToken::issue($user, 'ok', ['read'], 30);
 
