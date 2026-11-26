@@ -194,7 +194,7 @@ onBeforeUnmount(close);
 .date-range__trigger{ display: flex; align-items: center; gap: 8px; padding: 0; border: none; background: none; font-family: var(--font-ui); font-size: 13.5px; color: var(--g600); cursor: pointer; white-space: nowrap; }
 .date-range--active{ border-color: var(--sky-200); }
 .date-range--active .date-range__trigger{ color: var(--sky-strong); font-weight: 600; }
-.date-range__panel{ position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; display: flex; width: max-content; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.date-range__panel{ position: absolute; top: calc(100% + 6px); right: -1px; /* -1px: allineato al bordo esterno del bottone */ z-index: 40; display: flex; width: max-content; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .date-range__presets{ display: flex; flex-direction: column; gap: 2px; min-width: 160px; padding: 10px; border-right: 1px solid var(--g100); }
 .date-range__preset{ padding: 7px 10px; border: none; border-radius: var(--radius); background: transparent; font-family: inherit; font-size: 13px; text-align: left; color: var(--g600); cursor: pointer; white-space: nowrap; }
 .date-range__preset:hover{ background: var(--g50); }
@@ -253,12 +253,24 @@ onBeforeUnmount(close);
 }
 
 @media (max-width: 768px){
-    .date-range__panel{ position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; flex-direction: column; max-height: calc(100vh - 24px); overflow-y: auto; }
-    .date-range__presets{ flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--g100); }
-    .date-range__preset{ padding: 6px 10px; border: 1px solid var(--g200); }
-    .date-range__calendar [data-vc=calendar]{ min-width: 0; }
-    .date-range__footer{ flex-wrap: wrap; }
-    .date-range__hint{ flex-basis: 100%; }
+    /* Tendina sotto il bottone (a tutta larghezza su mobile). Niente fixed: un
+       antenato con transform lo staccherebbe dal bottone. */
+    .date-range__panel{ left: -1px; right: -1px; width: auto; flex-direction: column; }
+    .date-range__presets{ flex-direction: row; flex-wrap: nowrap; gap: 6px; padding: 8px; overflow-x: auto; scrollbar-width: none; border-right: none; border-bottom: 1px solid var(--g100); }
+    .date-range__presets::-webkit-scrollbar{ display: none; }
+    .date-range__preset{ flex: 0 0 auto; padding: 5px 9px; font-size: 12.5px; border: 1px solid var(--g200); }
+    .date-range__footer{ padding: 8px 10px; }
+    .date-range__hint{ display: none; }
     .date-range__footer .btn{ flex: 1; }
+
+    /* Calendario compatto */
+    .date-range [data-vc=calendar]{ min-width: 0; padding: 8px 10px; }
+    .date-range [data-vc=header]{ margin-bottom: .25rem; }
+    .date-range [data-vc=month], .date-range [data-vc=year]{ font-size: 14px; line-height: 1.25rem; padding: 2px; }
+    .date-range [data-vc=column]{ min-width: 0; }
+    .date-range [data-vc=week]{ margin-bottom: 2px; }
+    .date-range [data-vc-week-day], .date-range [data-vc-week-day-btn]{ min-height: 1.25rem; font-size: 11px; }
+    .date-range [data-vc-date]{ padding-top: 1px; padding-bottom: 1px; }
+    .date-range [data-vc-date-btn]{ min-height: 1.75rem; font-size: 12px; }
 }
 </style>
