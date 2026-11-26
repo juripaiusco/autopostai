@@ -22,21 +22,61 @@ use Illuminate\Support\Collection;
  */
 class DashboardMetrics
 {
+    /** Periodo di default (filtro dashboard assente o non valido). */
     public const PERIOD_DAYS = 90;
-    private const SPARK_WEEKS = 7;
+    private const SPARK_POINTS = 7;
     private const MONTHS = 12;
     private const MONTHS_IT = [1 => 'Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
     private Carbon $now;
 
-    public function __construct(private User $me, private ?int $scopedUserId = null)
+    /** Periodo scelto: giorni inclusi, $start alle 00:00 e $end esclusivo (giorno dopo "to" alle 00:00). */
+    private Carbon $start;
+    private Carbon $end;
+
+    /**
+     * $from/$to: giorni Y-m-d del filtro dashboard (inclusi). Assenti o non
+     * validi → ultimi PERIOD_DAYS giorni fino a oggi; invertiti → scambiati.
+     */
+    public function __construct(private User $me, private ?int $scopedUserId = null, ?string $from = null, ?string $to = null)
     {
         $this->now = now();
+
+        $from = Post::validDay($from);
+        $to = Post::validDay($to);
+        if ($from === null || $to === null) {
+            $to = $this->now->toDateString();
+            $from = $this->now->copy()->subDays(self::PERIOD_DAYS - 1)->toDateString();
+        }
+        if ($from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        $this->start = Carbon::parse($from)->startOfDay();
+        $this->end = Carbon::parse($to)->addDay()->startOfDay();
+    }
+
+    /** Periodo effettivo, per UI e MCP. */
+    public function period(): array
+    {
+        return [
+            'from' => $this->start->toDateString(),
+            'to' => $this->end->copy()->subDay()->toDateString(),
+            'days' => $this->days(),
+        ];
+    }
+
+    private function days(): int
+    {
+        return (int) $this->start->diffInDays($this->end);
     }
 
     public function toArray(): array
     {
-        $from = $this->now->copy()->subMonths(self::MONTHS)->startOfMonth();
+        // Eventi da caricare: il più vecchio tra serie mensile (12 mesi) e
+        // periodo precedente a quello scelto (per il trend).
+        $from = $this->now->copy()->subMonths(self::MONTHS)->startOfMonth()
+            ->min($this->start->copy()->subDays($this->days()));
 
         // Una riga per ogni uscita post×canale (il canale ha un id remoto).
         $outputs = $this->posts()
@@ -60,9 +100,10 @@ class DashboardMetrics
             ->map(fn ($c) => ['channel' => $c->channel, 'at' => $c->reply_created_time]);
         $postsOut = $outputs->unique('post_id');
 
-        $start = $this->periodStart();
+        $start = $this->start;
 
         return [
+            'period' => $this->period(),
             'stats' => [
                 'posts' => $this->stat($postsOut),
                 'outputs' => $this->stat($outputs),
@@ -85,33 +126,29 @@ class DashboardMetrics
         return Post::query()->visibleTo($this->me, $this->scopedUserId);
     }
 
-    private function periodStart(): Carbon
-    {
-        return $this->now->copy()->subDays(self::PERIOD_DAYS);
-    }
-
     private function between(Collection $events, Carbon $from, ?Carbon $to = null): Collection
     {
-        $to ??= $this->now;
+        $to ??= $this->end;
 
         return $events->filter(fn ($e) => $e['at'] >= $from && $e['at'] < $to);
     }
 
     /**
-     * Valore sugli ultimi 90 giorni, variazione % sui 90 precedenti (null se
-     * il periodo precedente è vuoto: una percentuale su zero non dice nulla)
-     * e andamento delle ultime 7 settimane per il mini-grafico.
+     * Valore nel periodo, variazione % sul periodo precedente di pari durata
+     * (null se è vuoto: una percentuale su zero non dice nulla) e andamento
+     * del periodo diviso in 7 tratti uguali per il mini-grafico.
      */
     private function stat(Collection $events): array
     {
-        $start = $this->periodStart();
-        $current = $this->between($events, $start)->count();
-        $previous = $this->between($events, $start->copy()->subDays(self::PERIOD_DAYS), $start)->count();
+        $current = $this->between($events, $this->start)->count();
+        $previous = $this->between($events, $this->start->copy()->subDays($this->days()), $this->start)->count();
 
+        $slice = ($this->end->getTimestamp() - $this->start->getTimestamp()) / self::SPARK_POINTS;
         $spark = [];
-        for ($w = self::SPARK_WEEKS; $w >= 1; $w--) {
-            $from = $this->now->copy()->subWeeks($w);
-            $spark[] = $this->between($events, $from, $from->copy()->addWeek())->count();
+        for ($i = 0; $i < self::SPARK_POINTS; $i++) {
+            $from = $this->start->copy()->addSeconds((int) round($slice * $i));
+            $to = $this->start->copy()->addSeconds((int) round($slice * ($i + 1)));
+            $spark[] = $this->between($events, $from, $to)->count();
         }
 
         return [
@@ -143,6 +180,7 @@ class DashboardMetrics
         return EmailSend::query()
             ->whereIn('post_id', $this->posts()->select('id'))
             ->where('opened_at', '>=', $from)
+            ->where('opened_at', '<', $this->end)
             ->count();
     }
 }

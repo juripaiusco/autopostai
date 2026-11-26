@@ -59,9 +59,17 @@ class DashboardController extends Controller
             ])
             ->values();
 
+        // Periodo dal filtro in alto a destra (?from=&to=, giorni inclusi);
+        // assente o non valido → ultimi 90 giorni. metrics.period è quello effettivo.
+        $metrics = new DashboardMetrics(
+            $me,
+            $activeUserId,
+            $request->string('from')->toString() ?: null,
+            $request->string('to')->toString() ?: null,
+        );
+
         return Inertia::render('Dashboard', [
-            'metrics' => (new DashboardMetrics($me, $activeUserId))->toArray(),
-            'periodDays' => DashboardMetrics::PERIOD_DAYS,
+            'metrics' => $metrics->toArray(),
             'recentPosts' => $recentPosts,
         ]);
     }

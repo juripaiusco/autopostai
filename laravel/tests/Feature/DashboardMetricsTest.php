@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Dashboard fase 1: metriche vere da dati interni (niente visualizzazioni).
- * Periodo 90 giorni, variazione sui 90 precedenti.
+ * Periodo di default 90 giorni (filtro ?from=&to=), variazione sul periodo precedente di pari durata.
  */
 class DashboardMetricsTest extends TestCase
 {
@@ -30,10 +30,10 @@ class DashboardMetricsTest extends TestCase
         ]);
     }
 
-    private function metrics(User $viewer): array
+    private function metrics(User $viewer, array $query = []): array
     {
         $metrics = null;
-        $this->actingAs($viewer)->get(route('dashboard'))
+        $this->actingAs($viewer)->get(route('dashboard', $query))
             ->assertInertia(function (Assert $page) use (&$metrics) {
                 $metrics = $page->toArray()['props']['metrics'];
             });
@@ -119,5 +119,43 @@ class DashboardMetricsTest extends TestCase
 
         $this->assertSame(0, $this->metrics($user)['stats']['posts']['value']);
         $this->assertSame(1, $this->metrics($admin)['stats']['posts']['value']);
+    }
+
+    public function test_default_period_is_last_ninety_days(): void
+    {
+        $user = User::factory()->create(['parent_id' => null]);
+
+        $period = $this->metrics($user)['period'];
+
+        $this->assertSame(now()->subDays(89)->toDateString(), $period['from']);
+        $this->assertSame(now()->toDateString(), $period['to']);
+        $this->assertSame(90, $period['days']);
+        $this->assertSame($period, $this->metrics($user, ['from' => '2026-02-30', 'to' => 'oggi'])['period']);
+    }
+
+    public function test_custom_period_counts_only_events_inside_and_compares_with_same_length(): void
+    {
+        $this->travelTo('2026-11-26 12:00:00');
+        $admin = User::factory()->create(['parent_id' => null]);
+        $user = User::factory()->create(['parent_id' => $admin->id]);
+
+        $make = fn (string $at, string $id) => Post::factory()->create([
+            'user_id' => $user->id, 'created_by_user_id' => $user->id, 'published' => '1', 'published_at' => $at,
+            'channels' => ['facebook' => ['on' => true, 'id' => $id]],
+        ]);
+        $make('2026-11-01 00:30:00', '1');   // dentro (primo giorno)
+        $make('2026-11-10 23:30:00', '2');   // dentro (ultimo giorno)
+        $make('2026-11-11 08:00:00', '3');   // fuori (dopo)
+        $make('2026-10-25 08:00:00', '4');   // periodo precedente (22–31 ott)
+        $make('2026-10-21 08:00:00', '5');   // fuori anche dal precedente
+
+        $m = $this->metrics($user, ['from' => '2026-11-10', 'to' => '2026-11-01']); // invertite: si scambiano
+
+        $this->assertSame(['from' => '2026-11-01', 'to' => '2026-11-10', 'days' => 10], $m['period']);
+        $this->assertSame(2, $m['stats']['posts']['value']);
+        $this->assertSame(100, $m['stats']['posts']['trend']);
+        $this->assertSame(2, array_sum($m['stats']['posts']['spark']));
+        $this->assertSame(2, collect($m['channels'])->firstWhere('id', 'facebook')['posts']);
+        $this->assertCount(12, $m['monthly']); // la serie mensile non segue il filtro
     }
 }

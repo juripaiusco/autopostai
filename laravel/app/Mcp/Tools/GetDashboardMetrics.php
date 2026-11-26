@@ -14,24 +14,30 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_dashboard_metrics')]
 #[Title('KPI dashboard')]
-#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI degli ultimi 90 giorni con trend sui 90 precedenti e andamento settimanale, serie mensile di 12 mesi, ripartizione per canale (aperture newsletter incluse).')]
+#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI nel periodo scelto (from/to, default ultimi 90 giorni) con trend sul periodo precedente di pari durata e andamento in 7 tratti, serie mensile di 12 mesi, ripartizione per canale (aperture newsletter incluse).')]
 #[IsReadOnly]
 class GetDashboardMetrics extends Tool
 {
     public function handle(Request $request): ResponseFactory
     {
-        $request->validate(['account_id' => ['nullable', 'integer']]);
-
-        return Response::structured([
-            'period_days' => DashboardMetrics::PERIOD_DAYS,
-            ...(new DashboardMetrics($this->me(), $this->scopedAccountId($request)))->toArray(),
+        $data = $request->validate([
+            'account_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
+
+        // toArray() include 'period' (from, to, days) effettivo.
+        return Response::structured(
+            (new DashboardMetrics($this->me(), $this->scopedAccountId($request), $data['from'] ?? null, $data['to'] ?? null))->toArray(),
+        );
     }
 
     public function schema(JsonSchema $schema): array
     {
         return [
             'account_id' => $this->accountIdSchema($schema),
+            'from' => $schema->string()->description('Inizio periodo (YYYY-MM-DD, incluso). Va dato insieme a to; default ultimi 90 giorni.'),
+            'to' => $schema->string()->description('Fine periodo (YYYY-MM-DD, inclusa).'),
         ];
     }
 }

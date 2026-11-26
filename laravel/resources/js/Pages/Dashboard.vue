@@ -10,13 +10,15 @@ import PostsTable from '@/Components/PostsTable.vue';
 import WidgetHeader from '@/Components/Layout/WidgetHeader.vue';
 import TopChannelCard from '@/Components/Domain/TopChannelCard.vue';
 import ChannelMetricsPanel from '@/Components/Domain/ChannelMetricsPanel.vue';
+import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
+import { rangeLabel } from '@/lib/dateRange';
 
 // Metriche vere da dati interni (App\Services\DashboardMetrics, fase 1):
 // niente visualizzazioni/utenti unici finché non arrivano gli insights delle
 // piattaforme (fase 2).
 const props = defineProps({
+    // metrics.period = periodo effettivo { from, to, days } (filtro in alto a destra).
     metrics: { type: Object, required: true },
-    periodDays: { type: Number, required: true },
     recentPosts: { type: Array, required: true },
 });
 
@@ -31,7 +33,17 @@ const isManager = computed(() => usePage().props.isManager);
 const activeUser = computed(() => usePage().props.activeUser);
 
 const s = computed(() => props.metrics.stats);
-const period = computed(() => `ultimi ${props.periodDays} giorni`);
+// Area filtri in alto a destra: per ora solo il periodo. Preset adatti a un
+// andamento (niente "oggi"/futuro), sempre valorizzato (non azzerabile).
+const PERIOD_PRESETS = ['last7', 'last30', 'last90', 'month', 'prevMonth', 'year'];
+const range = computed(() => ({ from: props.metrics.period.from, to: props.metrics.period.to }));
+const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to));
+// Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
+const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
+
+function setRange({ from, to }) {
+    router.get(route('dashboard'), { from, to }, { preserveState: true, preserveScroll: true, replace: true });
+}
 
 </script>
 
@@ -57,6 +69,12 @@ const period = computed(() => `ultimi ${props.periodDays} giorni`);
             <div v-else>
                 <h1>Ciao, {{ userName.split(' ')[0] }} 👋</h1>
                 <p class="muted">{{ isAdmin ? 'Riepilogo di tutti gli utenti' : isManager ? 'Riepilogo dei tuoi utenti' : 'Riepilogo' }} · {{ period }} · aggiornato adesso</p>
+            </div>
+
+            <!-- Area filtri dell'andamento: qui andranno anche i filtri futuri. -->
+            <div class="dash-filters" aria-label="Filtri dashboard">
+                <DateRangePicker :model-value="range" variant="card" :clearable="false" :future="false"
+                    :presets="PERIOD_PRESETS" @update:model-value="setRange" />
             </div>
         </div>
 
