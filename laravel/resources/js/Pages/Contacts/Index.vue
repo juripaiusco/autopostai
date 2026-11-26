@@ -63,7 +63,7 @@ const activeFilters = computed(() => {
         list.push({ id: 'status', label: 'Stato', value: TABS.value.find((t) => t.id === f.filter)?.label ?? f.filter, clear: { filter: 'tutti' } });
     }
     if (f.tag) list.push({ id: 'tag', label: 'Tag', value: f.tag, clear: { tag: undefined } });
-    if (f.from || f.to) list.push({ id: 'range', label: 'Creati', value: rangeLabel(f.from, f.to, { future: false }), clear: { from: undefined, to: undefined } });
+    if (f.from || f.to) list.push({ id: 'range', label: 'Creati', value: rangeLabel(f.from, f.to), clear: { from: undefined, to: undefined } });
     return list;
 });
 

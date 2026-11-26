@@ -17,11 +17,17 @@ const props = defineProps({
     placeholder: { type: String, default: 'Tutte le date' },
     // false = niente preset sul futuro (liste di sole date passate, es. Notifiche).
     future: { type: Boolean, default: true },
+    // Id dei preset da mostrare (vedi lib/dateRange.js); null = standard.
+    presets: { type: Array, default: null },
+    // false = il periodo non si azzera (niente × né «Tutte le date», es. Dashboard).
+    clearable: { type: Boolean, default: true },
+    // 'field' = campo da barra filtri · 'card' = widget stile card (Dashboard).
+    variant: { type: String, default: 'field' },
 });
 
 const emit = defineEmits(['update:modelValue']);
 
-const presets = () => rangePresets({ future: props.future });
+const presets = () => rangePresets({ future: props.future, ids: props.presets });
 
 const from = computed(() => props.modelValue?.from || null);
 const to = computed(() => props.modelValue?.to || null);
@@ -53,8 +59,11 @@ function edges(dates) {
 function mountCalendar() {
     const selected = from.value && to.value ? [from.value, to.value] : [];
     pending.value = edges(selected);
-    const anchor = parse(from.value || to.value || iso(new Date()));
     const narrow = window.matchMedia('(max-width: 768px)').matches;
+    // Mesi mostrati: quelli che finiscono con la data di fine (con 2 mesi, il
+    // primo è il precedente), così i periodi lunghi si aprono sul presente.
+    const anchor = parse(to.value || from.value || iso(new Date()));
+    if (!narrow && to.value) anchor.setMonth(anchor.getMonth() - 1, 1);
 
     calendar = new Calendar(calEl.value, {
         extensions: [months], // richiesta dall'opzione type (vista mesi/anni)
@@ -126,13 +135,13 @@ onBeforeUnmount(close);
 </script>
 
 <template>
-    <div ref="root" class="date-range" :class="{ 'date-range--active': hasValue }">
+    <div ref="root" class="date-range" :class="{ 'date-range--active': hasValue && clearable, 'date-range--card': variant === 'card' }">
         <button type="button" class="date-range__trigger" :aria-expanded="open" aria-haspopup="dialog"
             :aria-label="`Periodo di pubblicazione: ${label}`" @click="toggle">
             <Icon name="calendar" :size="16" />
             <span class="date-range__label">{{ label }}</span>
         </button>
-        <button v-if="hasValue" type="button" class="search-box__clear date-range__clear" aria-label="Rimuovi periodo" @click="clear">
+        <button v-if="hasValue && clearable" type="button" class="search-box__clear date-range__clear" aria-label="Rimuovi periodo" @click="clear">
             <Icon name="x" :size="14" />
         </button>
 
@@ -142,7 +151,7 @@ onBeforeUnmount(close);
                     :class="{ 'date-range__preset--active': activePreset?.id === p.id }" @click="apply(p.from, p.to)">
                     {{ p.label }}
                 </button>
-                <button type="button" class="date-range__preset" :class="{ 'date-range__preset--active': !hasValue }" @click="clear">
+                <button v-if="clearable" type="button" class="date-range__preset" :class="{ 'date-range__preset--active': !hasValue }" @click="clear">
                     Tutte le date
                 </button>
             </div>
@@ -163,6 +172,11 @@ onBeforeUnmount(close);
 .date-range__trigger{ display: flex; align-items: center; gap: 8px; padding: 0; border: none; background: none; font-family: var(--font-ui); font-size: 13.5px; color: var(--g600); cursor: pointer; white-space: nowrap; }
 .date-range--active{ border-color: var(--sky-200); }
 .date-range--active .date-range__trigger{ color: var(--sky-strong); font-weight: 600; }
+/* Variante card (Dashboard): widget come le card statistiche, non un campo di form. */
+.date-range--card{ padding: 10px 16px; border-color: transparent; border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.date-range--card .date-range__trigger{ gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.date-range--card .date-range__trigger svg{ color: var(--sky-strong); }
+.date-range--card .date-range__trigger::after{ content: ''; width: 7px; height: 7px; margin: -3px 0 0 4px; border-right: 1.5px solid var(--g400); border-bottom: 1.5px solid var(--g400); transform: rotate(45deg); }
 .date-range__panel{ position: absolute; top: calc(100% + 6px); right: -1px; /* -1px: allineato al bordo esterno del bottone */ z-index: 40; display: flex; width: max-content; background: var(--bg-surface); border: 1px solid var(--g200); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
 .date-range__presets{ display: flex; flex-direction: column; gap: 2px; min-width: 160px; padding: 10px; border-right: 1px solid var(--g100); }
 .date-range__preset{ padding: 7px 10px; border: none; border-radius: var(--radius); background: transparent; font-family: inherit; font-size: 13px; text-align: left; color: var(--g600); cursor: pointer; white-space: nowrap; }
