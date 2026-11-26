@@ -5,6 +5,7 @@ import 'vanilla-calendar-pro/styles/layout.css';
 import 'vanilla-calendar-pro/styles/months.css';
 import 'vanilla-calendar-pro/styles/themes/light.css';
 import Icon from '@/Components/Icon.vue';
+import { fmtDayYear, formatRange, iso, parseDay as parse, rangePresets } from '@/lib/dateRange';
 
 // Selettore di periodo (preset + intervallo libero) su Vanilla Calendar Pro.
 // v-model: { from, to } in YYYY-MM-DD (null = nessun limite). Emette solo a
@@ -20,47 +21,13 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const pad = (n) => String(n).padStart(2, '0');
-const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-
-function presets() {
-    const today = new Date();
-    const y = today.getFullYear();
-    const m = today.getMonth();
-    return [
-        { id: 'today', label: 'Oggi', from: iso(today), to: iso(today) },
-        { id: 'last7', label: 'Ultimi 7 giorni', from: iso(addDays(today, -6)), to: iso(today) },
-        { id: 'last30', label: 'Ultimi 30 giorni', from: iso(addDays(today, -29)), to: iso(today) },
-        { id: 'month', label: 'Questo mese', from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
-        { id: 'prevMonth', label: 'Mese scorso', from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) },
-        { id: 'year', label: "Quest'anno", from: iso(new Date(y, 0, 1)), to: iso(new Date(y, 11, 31)) },
-        { id: 'next7', label: 'Prossimi 7 giorni', from: iso(today), to: iso(addDays(today, 6)), future: true },
-    ].filter((p) => props.future || !p.future);
-}
+const presets = () => rangePresets({ future: props.future });
 
 const from = computed(() => props.modelValue?.from || null);
 const to = computed(() => props.modelValue?.to || null);
 const hasValue = computed(() => Boolean(from.value || to.value));
 
 const activePreset = computed(() => presets().find((p) => p.from === from.value && p.to === to.value) ?? null);
-
-const fmtDay = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short' });
-const fmtDayYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
-
-function formatRange(a, b) {
-    if (a && b) {
-        const da = parse(a);
-        const db = parse(b);
-        if (a === b) return fmtDayYear.format(da);
-        const sameYear = da.getFullYear() === db.getFullYear();
-        return `${(sameYear ? fmtDay : fmtDayYear).format(da)} – ${fmtDayYear.format(db)}`;
-    }
-    if (a) return `Dal ${fmtDayYear.format(parse(a))}`;
-    if (b) return `Fino al ${fmtDayYear.format(parse(b))}`;
-    return '';
-}
 
 const label = computed(() => activePreset.value?.label ?? (hasValue.value ? formatRange(from.value, to.value) : props.placeholder));
 
