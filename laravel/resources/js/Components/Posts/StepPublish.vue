@@ -20,7 +20,7 @@ const props = defineProps({
     targetUserId: { type: [Number, String], default: null },
 });
 
-const emit = defineEmits(['set', 'back', 'save', 'save-and-add', 'publish-now', 'prepare-wave']);
+const emit = defineEmits(['set', 'back', 'save', 'save-and-add', 'publish-now']);
 
 const genLoading = ref(false); // anteprima (articolo o testo social unico)
 const socialLoading = ref(false); // "Genera versione social"
@@ -382,22 +382,22 @@ async function runSocialVersion() {
         </ConfirmModal>
 
         <!-- Azioni -->
-        <div class="pf-actions" @pointerenter="emit('prepare-wave')" @focusin="emit('prepare-wave')">
+        <div class="pf-actions">
             <button type="button" class="btn btn-secondary" @click="emit('back')">← Indietro</button>
             <div class="spacer"></div>
             <button type="button" class="btn btn-secondary" :disabled="!canSave || saving"
                 title="Salva e crea una copia programmata 1 minuto dopo, da adattare a un altro canale"
-                @click="emit('save-and-add')">
+                @click="emit('save-and-add', $event.currentTarget)">
                 <span v-if="saving" class="btn-spinner" aria-hidden="true"></span>
                 <Icon v-else name="clone" :size="16" />{{ saving ? 'Salvataggio…' : 'Salva e aggiungi' }}
             </button>
             <button type="button" class="btn btn-secondary" :disabled="!canSave || saving"
                 title="Salva e pubblica adesso, ignorando la data impostata: il post esce entro un minuto"
-                @click="emit('publish-now')">
+                @click="emit('publish-now', $event.currentTarget)">
                 <span v-if="saving" class="btn-spinner" aria-hidden="true"></span>
                 <Icon v-else name="send" :size="16" />{{ saving ? 'Salvataggio…' : 'Pubblica subito' }}
             </button>
-            <button type="button" class="btn btn-dark" :disabled="!canSave || saving" @click="emit('save')">
+            <button type="button" class="btn btn-dark" :disabled="!canSave || saving" @click="emit('save', $event.currentTarget)">
                 <span v-if="saving" class="btn-spinner" aria-hidden="true"></span>
                 <Icon v-else name="bookmark" :size="16" />{{ saving ? 'Salvataggio…' : (mode === 'edit' ? 'Salva modifiche' : 'Salva') }}
             </button>
