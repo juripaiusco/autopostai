@@ -60,6 +60,7 @@ function render() {
                     size: props.lightSize,
                     colorVariant: props.lightVariant,
                     staticColors: true,
+                    duration: 4, // stesso ritmo del respiro CSS (beamBreath in app.css)
                 }),
             strength: props.strength,
             theme: 'auto',

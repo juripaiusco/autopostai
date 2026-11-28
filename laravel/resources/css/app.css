@@ -371,12 +371,13 @@ main{ flex: 1; }
 /* pulse-outside: beam dietro il campo (lo sfondo del campo nasconde la parte interna dell'alone) */
 .beam-host.is-outside > .control{ position: relative; z-index: 1; }
 .beam-host.is-outside > .beam-mount{ z-index: 0; }
-/* L'alone della libreria (palette "ice") tende al ciano ed è tenue: sotto ci mettiamo un
-   alone nostro nel colore brand (--sky = #38BDF8) che pulsa allo stesso ritmo (2,3 s). */
-.beam-host.has-beam.is-outside.is-active > .control{ animation: beamSkyPulse 2.3s ease-in-out infinite; }
-@keyframes beamSkyPulse{
-    0%, 100%{ box-shadow: 0 0 14px 1px color-mix(in srgb, var(--sky) 38%, transparent), 0 0 0 1px color-mix(in srgb, var(--sky) 55%, transparent); }
-    50%{ box-shadow: 0 0 28px 4px color-mix(in srgb, var(--sky) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--sky) 75%, transparent); }
+/* Tema chiaro (pulse-outside): "respiro in ascolto". Il bordo vero del campo respira da
+   un azzurro tenue a --sky (#38BDF8) con un'aura ampia e morbida, lento (4 s, come il
+   pulse della libreria). L'alone della libreria ("ice") da solo era tenue e tendente al ciano. */
+.beam-host.has-beam.is-outside.is-active > .control{ animation: beamBreath 4s ease-in-out infinite; }
+@keyframes beamBreath{
+    0%, 100%{ border-color: color-mix(in srgb, var(--sky) 40%, var(--bg-surface)); box-shadow: 0 0 18px 0 color-mix(in srgb, var(--sky) 14%, transparent); }
+    50%{ border-color: var(--sky); box-shadow: 0 0 36px 4px color-mix(in srgb, var(--sky) 30%, transparent); }
 }
 /* Col beam attivo il bordo del campo resta appena accennato (come nella demo il beam
    FA da bordo) e niente anello di focus. Senza beam (reduced motion, libreria non
