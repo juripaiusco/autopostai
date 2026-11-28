@@ -1,9 +1,9 @@
 // Transizione di pagina con distortion-waves (MIT © Jakub Antalik), solo core
 // vanilla (WaveController, WebGL2).
 //
-//   1. startPageWave(): fotografa l'area visibile di <main> e la posa sopra la
-//      pagina in un livello fisso su <body> (sopravvive al cambio pagina di
-//      Inertia): l'utente vede un "fermo immagine" della pagina che lascia.
+//   1. startPageWave(): fotografa lo schermo (ogni parte del layout da sola,
+//      vedi PARTS) e posa la foto sopra tutto in un livello fisso su <body>
+//      (sopravvive al cambio pagina di Inertia): "fermo immagine" della pagina.
 //   2. Inertia cambia pagina sotto la foto.
 //   3. reveal(): fotografa la pagina nuova; l'onda sale dal pulsante premuto e
 //      trasforma la vecchia foto nella nuova; a fine onda il livello sparisce e
@@ -16,6 +16,12 @@
 const FAST = { anticipation: 0.3, travel: 1.1, rimFade: 1.0, hairlineFade: 0.8, particleLife: 1.0 };
 const SAFETY_MS = 8000; // il livello non resta mai appeso oltre questo
 const FADE_MS = 200;
+
+// Parti del layout fotografate una per una e ricomposte nella loro posizione a
+// schermo, in ordine di disegno (sotto → sopra). Una foto unica di `.app` non
+// basta: sidebar/topbar sticky e tabbar fixed finirebbero fuori posto e <main>
+// scorre al suo interno. Se si aggiunge una barra fissa al layout, va messa qui.
+const PARTS = ['main', '.page-header-slot', '.scope-ctx', '.topbar', '.sidebar', '.tabbar'];
 
 let modPromise = null;
 
@@ -69,9 +75,13 @@ async function picture(mod, area, clip, scale) {
                 'border-left-width': c.borderLeftWidth,
             };
             if (el === area) {
-                // Lo scroll interno di <main> (desktop) la foto lo rispetta già.
-                Object.assign(f, { overflow: 'hidden', 'border-radius': '0' });
-                if (offTop || offLeft) Object.assign(f, { position: 'relative', top: `${-offTop}px`, left: `${-offLeft}px` });
+                // Radice sempre "in flusso" (anche se sticky/fixed come topbar e
+                // tabbar), spostata se esce dallo schermo (mobile: scrolla la
+                // finestra). Lo scroll interno di <main> la foto lo rispetta già.
+                Object.assign(f, {
+                    overflow: 'hidden', 'border-radius': '0', position: 'relative',
+                    top: `${-offTop}px`, left: `${-offLeft}px`, right: 'auto', bottom: 'auto',
+                });
             }
             return f;
         },
@@ -79,36 +89,62 @@ async function picture(mod, area, clip, scale) {
     return shot.canvas;
 }
 
+// Foto dello schermo intero: fondo dell'app + ogni parte visibile al suo posto.
+async function screenPicture(mod, scale) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = solidBackground(document.querySelector('.app') ?? document.body);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const parts = PARTS.flatMap((sel) => [...document.querySelectorAll(sel)])
+        .filter((el) => {
+            // Su mobile la sidebar chiusa occupa lo schermo ma è trasparente.
+            const c = getComputedStyle(el);
+            return c.display !== 'none' && c.visibility !== 'hidden' && Number(c.opacity) > 0;
+        })
+        .map((el) => ({ el, clip: visibleRect(el) }))
+        .filter(({ clip }) => clip.width >= 1 && clip.height >= 1);
+    if (!parts.length) throw new Error('nessuna parte visibile');
+
+    // In parallelo; una parte che non si riesce a fotografare resta "fondo".
+    const shots = await Promise.all(parts.map(({ el, clip }) => picture(mod, el, clip, scale).catch(() => null)));
+    if (shots.every((s) => !s)) throw new Error('foto non riuscita');
+    shots.forEach((shot, i) => {
+        if (!shot) return;
+        const { clip } = parts[i];
+        ctx.drawImage(shot, Math.round(clip.left * scale), Math.round(clip.top * scale));
+    });
+    return canvas;
+}
+
 /**
- * @param {() => HTMLElement|null} getArea  l'area da trasformare (<main>), riletta dopo il cambio pagina
  * @param {HTMLElement|null} sourceEl  il pulsante premuto (punto di partenza dell'onda)
  * @returns {Promise<{ reveal: () => Promise<void>, cancel: () => void } | null>}
  *          null se la libreria non c'è o l'area non è visibile: si salva e basta.
  */
-export async function startPageWave(getArea, sourceEl) {
+export async function startPageWave(sourceEl) {
     const mod = await preloadPageWave();
-    const area = getArea();
-    if (!mod || !area) return null;
-
-    const clip = visibleRect(area);
-    if (clip.width < 1 || clip.height < 1) return null;
+    if (!mod) return null;
     const scale = Math.min(2, window.devicePixelRatio || 1);
 
     let before;
     try {
-        before = await picture(mod, area, clip, scale);
+        before = await screenPicture(mod, scale);
     } catch {
         return null;
     }
 
     const src = sourceEl?.getBoundingClientRect();
-    const source = src ? { x: src.left - clip.left, y: src.top - clip.top, w: src.width, h: src.height } : undefined;
+    const source = src ? { x: src.left, y: src.top, w: src.width, h: src.height } : undefined;
 
-    // Livello fisso con la foto: copre l'area mentre Inertia cambia pagina sotto.
+    // Livello fisso a tutto schermo con la foto: copre la pagina mentre Inertia la cambia sotto.
     const root = document.createElement('div');
     root.className = 'page-wave';
     root.setAttribute('aria-hidden', 'true');
-    Object.assign(root.style, { top: `${clip.top}px`, left: `${clip.left}px`, width: `${clip.width}px`, height: `${clip.height}px` });
     const content = document.createElement('div');
     content.className = 'page-wave-layer';
     before.className = 'page-wave-picture';
@@ -139,9 +175,7 @@ export async function startPageWave(getArea, sourceEl) {
         async reveal() {
             if (removed) return done;
             try {
-                const next = getArea();
-                if (!next) throw new Error('area');
-                const after = await picture(mod, next, clip, scale);
+                const after = await screenPicture(mod, scale);
                 if (removed) return done;
 
                 const revealed = document.createElement('div');

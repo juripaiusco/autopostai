@@ -208,10 +208,10 @@ function buildPayload(action) {
 function submit(action, sourceEl = null) {
     saving.value = true;
     const payload = buildPayload(action);
-    // Transizione: si fotografa la pagina e la foto copre <main> mentre Inertia
+    // Transizione: si fotografa lo schermo e la foto lo copre mentre Inertia
     // carica la pagina nuova sotto; poi un'onda dal pulsante premuto la rivela.
     // La risposta aspetta solo la foto (pochi ms), mai l'animazione.
-    const wavePromise = startPageWave(() => document.querySelector('main'), sourceEl)
+    const wavePromise = startPageWave(sourceEl)
         .catch(() => null);
     const releaseResponse = http.onResponse(async (response) => {
         await wavePromise;
