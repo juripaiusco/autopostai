@@ -3,9 +3,9 @@
 // React, quindi la montiamo come "isola" sopra il contenuto dello slot (stesso
 // schema di ImageGenLoader): React e border-beam sono chunk lazy, scaricati in
 // idle. Il beam è puro CSS (gradienti + maschere) e non intercetta i click.
-// Colore: in scuro palette "colorful" come nell'esempio ufficiale (strength 1), in
-// chiaro "ice" a tinta fissa (≈ #38BDF8: il multicolore su fondo chiaro era troppo),
-// con luminosità/saturazione/alone alzati. Come nella demo, il bordo del campo resta
+// Tema scuro: beam "md" palette "colorful" come nell'esempio ufficiale, più vivo.
+// Tema chiaro: "pulse-outside" (alone che respira fuori dal campo) palette "ice" a
+// tinta fissa ≈ #38BDF8 (il multicolore su fondo chiaro era troppo). Come nella demo, il bordo del campo resta
 // appena accennato quando il beam è acceso (vedi .beam-host in app.css).
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -13,6 +13,7 @@ const props = defineProps({
     active: { type: Boolean, default: false },
     variant: { type: String, default: 'colorful' }, // tema scuro
     lightVariant: { type: String, default: 'ice' }, // tema chiaro: colorful sembrava "Arlecchino"; ice ≈ brand #38BDF8
+    lightSize: { type: String, default: 'pulse-outside' }, // tema chiaro: alone che respira fuori dal campo
     strength: { type: Number, default: 1 },
     radius: { type: Number, default: null }, // px; se assente, dal border-radius del contenuto
 });
@@ -39,14 +40,24 @@ function render() {
     root.render(React.createElement(
         Beam,
         {
-            size: 'md',
-            colorVariant: dark ? props.variant : props.lightVariant,
-            staticColors: !dark, // in chiaro tinta fissa: resta azzurro
+            ...(dark
+                ? {
+                    // Scuro: beam che gira sul bordo, più vivo del default (su un campo
+                    // largo e basso copre poco perimetro).
+                    size: 'md',
+                    colorVariant: props.variant,
+                    brightness: 1.7,
+                    saturation: 1.5,
+                    glowSize: 1.3,
+                }
+                : {
+                    // Chiaro: alone azzurro a tinta fissa; ai valori di default (alzati
+                    // vira sul ciano e si allontana da #38BDF8).
+                    size: props.lightSize,
+                    colorVariant: props.lightVariant,
+                    staticColors: true,
+                }),
             strength: props.strength,
-            // Più vivo del default: su un campo largo e basso il beam copre poco perimetro.
-            brightness: 1.7,
-            saturation: 1.5,
-            glowSize: 1.3,
             theme: 'auto',
             active: props.active,
             borderRadius: radius(),

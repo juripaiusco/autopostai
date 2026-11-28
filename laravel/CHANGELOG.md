@@ -9,7 +9,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 - Mentre l'AI scrive il testo del post compare un'animazione a tutta pagina, al posto della rotellina sull'editor: si capisce subito che il lavoro è in corso.
 - Mentre l'AI genera un'immagine compare un mosaico animato azzurro, da cui l'immagine pronta prende forma.
 - Quando salvi o pubblichi un post, un'onda azzurra parte dal pulsante premuto e trasforma la pagina in quella successiva, ad esempio la lista dei post.
-- Il campo del prompt si illumina con un bordo animato mentre ci scrivi: multicolore con il tema scuro, azzurro con il tema chiaro.
+- Il campo del prompt si illumina mentre ci scrivi: un bordo animato multicolore con il tema scuro, un alone azzurro che pulsa attorno al campo con il tema chiaro.
 
 ## [2.5.0] — 2026-11-26
 
