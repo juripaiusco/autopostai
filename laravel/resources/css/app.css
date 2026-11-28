@@ -364,7 +364,8 @@ main{ flex: 1; }
 .btn-spinner{ display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; opacity: .6; animation: spin .6s linear infinite; }
 @keyframes spin{ to{ transform: rotate(360deg); } }
 /* Bordo luminoso (border-beam, Components/UI/BorderBeam.vue): il beam sta sopra il campo senza toccarne i click */
-.beam-host{ position: relative; }
+/* grid: il campo diventa blocco, niente spazio sotto (il beam altrimenti correva 6px sotto il bordo) */
+.beam-host{ position: relative; display: grid; }
 .beam-mount{ position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .beam-mount *{ pointer-events: none; }
 /* Col beam attivo l'anello di focus del campo si sovrappone al beam: lo togliamo.
