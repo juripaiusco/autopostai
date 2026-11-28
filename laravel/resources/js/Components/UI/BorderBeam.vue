@@ -4,8 +4,9 @@
 // schema di ImageGenLoader): React e border-beam sono chunk lazy, scaricati in
 // idle. Il beam è puro CSS (gradienti + maschere) e non intercetta i click.
 // Tema scuro: beam "md" palette "colorful" come nell'esempio ufficiale, più vivo.
-// Tema chiaro: "pulse-outside" (alone che respira fuori dal campo) palette "ice" a
-// tinta fissa ≈ #38BDF8 (il multicolore su fondo chiaro era troppo). Come nella demo, il bordo del campo resta
+// Tema chiaro: "pulse-inner" (bagliore che respira dentro il bordo) palette "ice" a
+// tinta fissa ≈ #38BDF8 (il multicolore su fondo chiaro era troppo), più il "respiro"
+// CSS del bordo del campo. Come nella demo, il bordo del campo resta
 // appena accennato quando il beam è acceso (vedi .beam-host in app.css).
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -13,7 +14,7 @@ const props = defineProps({
     active: { type: Boolean, default: false },
     variant: { type: String, default: 'colorful' }, // tema scuro
     lightVariant: { type: String, default: 'ice' }, // tema chiaro: colorful sembrava "Arlecchino"; ice ≈ brand #38BDF8
-    lightSize: { type: String, default: 'pulse-outside' }, // tema chiaro: alone che respira fuori dal campo
+    lightSize: { type: String, default: 'pulse-inner' }, // tema chiaro: bagliore che respira dentro il bordo
     strength: { type: Number, default: 1 },
     radius: { type: Number, default: null }, // px; se assente, dal border-radius del contenuto
 });
@@ -30,6 +31,8 @@ const ready = ref(false);
 // Alone esterno (pulse-outside): il livello del beam va DIETRO il campo, così lo
 // sfondo pieno del campo copre la parte interna e resta solo l'alone fuori.
 const outside = ref(false);
+// Tema chiaro con un pulse: il bordo del campo "respira" in --sky (beamBreath in app.css).
+const pulse = ref(false);
 
 function radius() {
     if (props.radius != null) return props.radius;
@@ -41,6 +44,7 @@ function render() {
     if (!root) return;
     const dark = darkMq.matches;
     outside.value = !dark && props.lightSize === 'pulse-outside';
+    pulse.value = !dark && props.lightSize.startsWith('pulse');
     root.render(React.createElement(
         Beam,
         {
@@ -111,7 +115,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div ref="host" class="beam-host" :class="{ 'has-beam': ready, 'is-outside': outside, 'is-active': active }">
+    <div ref="host" class="beam-host" :class="{ 'has-beam': ready, 'is-outside': outside, 'is-pulse': pulse, 'is-active': active }">
         <slot />
         <div ref="mount" class="beam-mount" aria-hidden="true" />
     </div>

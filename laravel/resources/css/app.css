@@ -371,10 +371,10 @@ main{ flex: 1; }
 /* pulse-outside: beam dietro il campo (lo sfondo del campo nasconde la parte interna dell'alone) */
 .beam-host.is-outside > .control{ position: relative; z-index: 1; }
 .beam-host.is-outside > .beam-mount{ z-index: 0; }
-/* Tema chiaro (pulse-outside): "respiro in ascolto". Il bordo vero del campo respira da
+/* Tema chiaro (pulse-inner / pulse-outside): "respiro in ascolto". Il bordo vero del campo respira da
    un azzurro tenue a --sky (#38BDF8) con un'aura ampia e morbida, lento (4 s, come il
    pulse della libreria). L'alone della libreria ("ice") da solo era tenue e tendente al ciano. */
-.beam-host.has-beam.is-outside.is-active > .control{ animation: beamBreath 4s ease-in-out infinite; }
+.beam-host.has-beam.is-pulse.is-active > .control{ animation: beamBreath 4s ease-in-out infinite; }
 @keyframes beamBreath{
     0%, 100%{ border-color: color-mix(in srgb, var(--sky) 40%, var(--bg-surface)); box-shadow: 0 0 18px 0 color-mix(in srgb, var(--sky) 14%, transparent); }
     50%{ border-color: var(--sky); box-shadow: 0 0 36px 4px color-mix(in srgb, var(--sky) 30%, transparent); }
