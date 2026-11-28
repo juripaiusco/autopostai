@@ -13,6 +13,14 @@ class ScheduleTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Metà mese: "oggi + qualche giorno" resta nel mese corrente anche
+        // quando la suite gira negli ultimi giorni del mese.
+        $this->travelTo(now()->startOfMonth()->addDays(9)->setTime(10, 0));
+    }
+
     private function scheduledPost(User $owner, Carbon $at): Post
     {
         return Post::factory()->create([
