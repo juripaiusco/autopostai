@@ -363,6 +363,11 @@ main{ flex: 1; }
 .modal-error{ margin: 12px 0 0; padding: 8px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--bg-surface)); color: var(--danger); font-size: 13px; }
 .btn-spinner{ display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; opacity: .6; animation: spin .6s linear infinite; }
 @keyframes spin{ to{ transform: rotate(360deg); } }
+/* Bordo luminoso (border-beam, Components/UI/BorderBeam.vue): il beam sta sopra il campo senza toccarne i click */
+.beam-host{ position: relative; }
+.beam-mount{ position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.beam-mount *{ pointer-events: none; }
+
 /* Transizione di salvataggio (distortion-waves, lib/pageWave.js): foto dello schermo
    fissata sopra tutto durante il cambio pagina, poi l'onda la trasforma nella nuova. */
 .page-wave{ position: fixed; inset: 0; z-index: 90; display: grid; isolation: isolate; pointer-events: none; }

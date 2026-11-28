@@ -6,6 +6,7 @@ import SocialOptions from '@/Components/Posts/ChannelOptions/SocialOptions.vue';
 import WordpressOptions from '@/Components/Posts/ChannelOptions/WordpressOptions.vue';
 import NewsletterOptions from '@/Components/Posts/ChannelOptions/NewsletterOptions.vue';
 import NewsletterTemplateField from '@/Components/Posts/NewsletterTemplateField.vue';
+import BorderBeam from '@/Components/UI/BorderBeam.vue';
 import { needsCommonText } from '@/lib/newsletterTemplate.js';
 
 const props = defineProps({
@@ -18,6 +19,9 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['set', 'toggle-channel', 'set-channel-option']);
+
+// Bordo luminoso sul Prompt mentre ha il focus.
+const promptFocused = ref(false);
 
 const SOCIAL_IDS = ['facebook', 'instagram', 'linkedin'];
 
@@ -151,9 +155,12 @@ function pickNewsletterTag(tagId) {
             <label class="acc-row-label" for="post-prompt">Prompt</label>
             <span v-if="subjectIsTitle" class="acc-row-help">Non serve: la newsletter usa solo il tuo HTML, senza testo dell'AI.</span>
             <span v-else class="acc-row-help">L'AI genera il testo del post in base a queste indicazioni.</span>
-            <textarea id="post-prompt" class="control" rows="5" :value="form.ai_prompt_post"
-                placeholder="Esempio:&#10;Crea un post per annunciare il nuovo menù estivo. Tono caldo e invitante, max 400 caratteri."
-                @input="emit('set', 'ai_prompt_post', $event.target.value)" />
+            <BorderBeam :active="promptFocused">
+                <textarea id="post-prompt" class="control" rows="5" :value="form.ai_prompt_post"
+                    placeholder="Esempio:&#10;Crea un post per annunciare il nuovo menù estivo. Tono caldo e invitante, max 400 caratteri."
+                    @focus="promptFocused = true" @blur="promptFocused = false"
+                    @input="emit('set', 'ai_prompt_post', $event.target.value)" />
+            </BorderBeam>
             <div class="pf-counter">{{ (form.ai_prompt_post || '').length }} caratteri</div>
         </div>
 
