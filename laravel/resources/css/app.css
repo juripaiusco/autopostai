@@ -368,9 +368,12 @@ main{ flex: 1; }
 .beam-host{ position: relative; display: grid; }
 .beam-mount{ position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .beam-mount *{ pointer-events: none; }
-/* Col beam attivo l'anello di focus del campo si sovrappone al beam: lo togliamo.
-   Senza beam (reduced motion, libreria non caricata) resta il focus normale. */
-.beam-host.has-beam > .control:focus{ border-color: var(--border-input); box-shadow: none; }
+/* Il beam è tarato su raggi ~16-20px (demo: 20px): angoli più morbidi sul campo. */
+.beam-host > .control{ border-radius: 14px; }
+/* Col beam attivo il bordo del campo resta appena accennato (come nella demo il beam
+   FA da bordo) e niente anello di focus. Senza beam (reduced motion, libreria non
+   caricata) resta il focus normale. */
+.beam-host.has-beam > .control:focus{ border-color: color-mix(in srgb, var(--border-input) 35%, transparent); box-shadow: none; }
 
 /* Transizione di salvataggio (distortion-waves, lib/pageWave.js): foto dello schermo
    fissata sopra tutto durante il cambio pagina, poi l'onda la trasforma nella nuova. */
