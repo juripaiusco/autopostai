@@ -3,14 +3,16 @@
 // React, quindi la montiamo come "isola" sopra il contenuto dello slot (stesso
 // schema di ImageGenLoader): React e border-beam sono chunk lazy, scaricati in
 // idle. Il beam è puro CSS (gradienti + maschere) e non intercetta i click.
-// Colore: palette "colorful" della libreria, come nell'esempio ufficiale (strength 1),
+// Colore: in scuro palette "colorful" come nell'esempio ufficiale (strength 1), in
+// chiaro "ice" a tinta fissa (≈ #38BDF8: il multicolore su fondo chiaro era troppo),
 // con luminosità/saturazione/alone alzati. Come nella demo, il bordo del campo resta
 // appena accennato quando il beam è acceso (vedi .beam-host in app.css).
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     active: { type: Boolean, default: false },
-    variant: { type: String, default: 'colorful' },
+    variant: { type: String, default: 'colorful' }, // tema scuro
+    lightVariant: { type: String, default: 'ice' }, // tema chiaro: colorful sembrava "Arlecchino"; ice ≈ brand #38BDF8
     strength: { type: Number, default: 1 },
     radius: { type: Number, default: null }, // px; se assente, dal border-radius del contenuto
 });
@@ -21,6 +23,7 @@ let React = null;
 let Beam = null;
 let root = null;
 let idleId = null;
+let darkMq = null;
 // Beam montato: il campo può rinunciare al suo anello di focus (lo sostituisce il beam).
 const ready = ref(false);
 
@@ -32,11 +35,13 @@ function radius() {
 
 function render() {
     if (!root) return;
+    const dark = darkMq.matches;
     root.render(React.createElement(
         Beam,
         {
             size: 'md',
-            colorVariant: props.variant,
+            colorVariant: dark ? props.variant : props.lightVariant,
+            staticColors: !dark, // in chiaro tinta fissa: resta azzurro
             strength: props.strength,
             // Più vivo del default: su un campo largo e basso il beam copre poco perimetro.
             brightness: 1.7,
@@ -61,6 +66,8 @@ async function load() {
         ]);
         if (!mount.value) return; // smontato nel frattempo
         React = react;
+        darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+        darkMq.addEventListener('change', render);
         Beam = beam.BorderBeam;
         root = reactDom.createRoot(mount.value);
         await nextTick();
@@ -80,6 +87,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     (window.cancelIdleCallback ?? clearTimeout)(idleId);
+    darkMq?.removeEventListener('change', render);
     root?.unmount();
     root = null;
     ready.value = false;
