@@ -12,7 +12,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     imageUrl: { type: String, default: null },
-    size: { type: Number, default: 220 }, // lato della card, px CSS
+    size: { type: Number, default: 200 }, // lato della card, px CSS
 });
 const emit = defineEmits(['revealed', 'failed']);
 
@@ -67,7 +67,7 @@ function render() {
                 onCycle: (e) => { if (e.phase === 'visible') markRevealed(); },
             },
             React.createElement('div', {
-                style: { width: `${props.size}px`, height: `${props.size}px`, borderRadius: '12px' },
+                style: { width: `${props.size}px`, height: `${props.size}px`, borderRadius: 'var(--radius-lg)' },
             }),
         ),
     );

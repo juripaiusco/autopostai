@@ -180,8 +180,11 @@
 .pf-note svg { color: var(--g500); width: 15px; height: 15px; flex-shrink: 0; }
 
 .pf-gen-loading { text-align: center; padding: 52px 0; }
-.pf-gen-loading--fx { padding: 24px 0 32px; display: flex; flex-direction: column; align-items: center; }
-.pf-gen-loading--fx .pf-genfx { margin-bottom: 18px; border-radius: 12px; overflow: hidden; }
+/* Loader img-fx: stessa posizione/altezza dell'immagine risultato (.pf-gen-result-img),
+   così il passaggio loader → immagine non salta e il pannello (400px) non scrolla. */
+.pf-gen-loading--fx { text-align: left; padding: 0; }
+.pf-gen-loading--fx .pf-genfx { margin-bottom: 14px; border-radius: var(--radius-lg); overflow: hidden; }
+.pf-gen-loading--fx .pf-gen-loading-sub { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pf-gen-loading-title { font-weight: 700; color: var(--ink); margin-bottom: 6px; }
 .pf-gen-loading-sub { font-size: 13.5px; color: var(--g500); }
 

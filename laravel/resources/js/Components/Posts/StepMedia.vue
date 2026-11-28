@@ -325,7 +325,7 @@ async function confirmDeleteArchive() {
 
                     <div v-else-if="genStep === 1" class="pf-gen-loading" :class="{ 'pf-gen-loading--fx': !genFxFailed }">
                         <div v-if="genFxFailed" class="pf-spinner"></div>
-                        <ImageGenLoader v-else :image-url="genPendingUrl" @revealed="genStep = 2" @failed="onGenFxFailed" />
+                        <ImageGenLoader v-else :image-url="genPendingUrl" :size="200" @revealed="genStep = 2" @failed="onGenFxFailed" />
                         <div class="pf-gen-loading-title">{{ genPendingUrl ? 'Ci siamo…' : 'Generazione in corso…' }}</div>
                         <div class="pf-gen-loading-sub">"{{ genPrompt }}"</div>
                         <div class="pf-gen-loading-sub">Modello: {{ genModelName }}</div>
