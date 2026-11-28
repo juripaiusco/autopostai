@@ -24,6 +24,7 @@
     --sky-50:     #f0f9ff;   /* tint nav attiva */
     --sky-100:    #e0f2fe;
     --ink:        #1f2937;   /* gray-800 · "blue dark", titoli, bottoni scuri */
+    --orb-ink:    var(--sky); /* inchiostro Thinking orb (animazione generazione AI) */
 
     /* ---------- NEUTRI (scala gray Tailwind) ---------- */
     --gray-900: #111827;
@@ -347,6 +348,12 @@ main{ flex: 1; }
 .modal-error{ margin: 12px 0 0; padding: 8px 12px; border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface)); border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--bg-surface)); color: var(--danger); font-size: 13px; }
 .btn-spinner{ display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; opacity: .6; animation: spin .6s linear infinite; }
 @keyframes spin{ to{ transform: rotate(360deg); } }
+/* Overlay a tutta pagina durante la generazione AI (Thinking orb al centro) */
+.gen-overlay{ position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; background: color-mix(in srgb, var(--bg-canvas) 78%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: progress; }
+.gen-overlay-title{ font-size: 17px; font-weight: 600; color: var(--fg1); }
+.gen-overlay-sub{ margin-top: 4px; font-size: 13.5px; color: var(--fg2); max-width: 420px; }
+.gen-overlay-enter-active, .gen-overlay-leave-active{ transition: opacity .2s ease-out; }
+.gen-overlay-enter-from, .gen-overlay-leave-to{ opacity: 0; }
 @keyframes overlayFade{ from{ opacity: 0; } to{ opacity: 1; } }
 @keyframes modalRise{ from{ transform: translateY(8px); opacity: 0; } to{ transform: translateY(0); opacity: 1; } }
 @keyframes fadeUp{ from{ opacity: 0; transform: translateY(10px); } to{ opacity: 1; transform: translateY(0); } }

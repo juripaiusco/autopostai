@@ -247,7 +247,6 @@
 /* ---------- Step 3: AI preview ---------- */
 .pf-ai-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
 .pf-ai-box { position: relative; min-height: 96px; border: 1px solid var(--g200); border-radius: var(--radius); padding: 14px 16px; background: var(--bg-surface); }
-.pf-ai-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg-surface) 82%, transparent); border-radius: var(--radius); z-index: 2; }
 .pf-ai-empty { color: var(--g300); font-size: 13.5px; }
 .pf-ai-text { font-size: 14.5px; line-height: 1.75; color: var(--ink); white-space: pre-wrap; }
 .pf-ai-textarea { border: none; padding: 0; box-shadow: none; resize: vertical; }

@@ -7,6 +7,7 @@ import ToggleSwitch from '@/Components/UI/ToggleSwitch.vue';
 import ConfirmModal from '@/Components/ConfirmModal.vue';
 import RichEditor from '@/Components/Editor/RichEditor.vue';
 import SocialEditor from '@/Components/Editor/SocialEditor.vue';
+import GenerationOverlay from '@/Components/UI/GenerationOverlay.vue';
 import { hasArticleChannel, splitArticle, joinArticle, htmlToText, normalizeContent } from '@/lib/postText.js';
 import NewsletterPreview from '@/Components/Posts/NewsletterPreview.vue';
 import { hasCustomTemplate, needsCommonText, usesContent, renderNewsletterPreview } from '@/lib/newsletterTemplate.js';
@@ -215,6 +216,10 @@ async function runSocialVersion() {
 
 <template>
     <div style="display:flex;flex-direction:column;gap:22px">
+        <GenerationOverlay :show="genLoading || socialLoading"
+            :message="socialLoading ? 'Sto riscrivendo il testo per i social…' : 'Sto scrivendo il post…'"
+            sub="L'AI sta lavorando: ci vuole qualche secondo." />
+
         <div class="acc-field" style="margin-bottom:0">
             <label class="acc-row-label" for="post-date">Data e ora di pubblicazione</label>
             <span class="acc-row-help">Lascia vuoto per salvare come bozza: il post non esce finché non imposti una data. Per farlo uscire adesso usa "Pubblica subito".</span>
@@ -290,9 +295,6 @@ async function runSocialVersion() {
                 <input id="article-title" class="control pf-article-title" type="text" :value="articleTitle" :placeholder="titleLabel"
                     :disabled="genLoading" @input="setArticle($event.target.value, articleBody)" />
                 <div style="position:relative">
-                    <div v-if="genLoading" class="pf-ai-loading">
-                        <div class="pf-spinner pf-spinner--sm"></div>
-                    </div>
                     <RichEditor :model-value="articleBody" :disabled="genLoading" :user-id="targetUserId"
                         :allow-cta="selectedChannelIds.includes('newsletter')"
                         placeholder="Scrivi l'articolo, oppure usa “Genera anteprima” per farlo scrivere all'AI."
@@ -316,9 +318,6 @@ async function runSocialVersion() {
                 <template v-if="customSocial">
                     <p class="pf-social-note">Su {{ socialLabels }} esce questo testo al posto dell'articolo.</p>
                     <div style="position:relative">
-                        <div v-if="socialLoading" class="pf-ai-loading">
-                            <div class="pf-spinner pf-spinner--sm"></div>
-                        </div>
                         <SocialEditor :model-value="form.ai_content_social ?? ''" :disabled="socialLoading" :user-id="targetUserId"
                             placeholder="Scrivi il post per i social, oppure usa “Genera versione social”."
                             @update:model-value="emit('set', 'ai_content_social', $event)" />
@@ -333,9 +332,6 @@ async function runSocialVersion() {
 
             <!-- Solo social -->
             <div v-if="!isArticle" style="position:relative">
-                <div v-if="genLoading" class="pf-ai-loading">
-                    <div class="pf-spinner pf-spinner--sm"></div>
-                </div>
                 <SocialEditor :model-value="form.ai_content || ''" :disabled="genLoading" :user-id="targetUserId"
                     placeholder="Scrivi il post, oppure usa “Genera anteprima” per farlo scrivere all'AI."
                     @update:model-value="setSocialOnly" />
