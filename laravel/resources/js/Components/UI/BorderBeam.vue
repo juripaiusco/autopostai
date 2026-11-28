@@ -23,6 +23,8 @@ let React = null;
 let Beam = null;
 let root = null;
 let idleId = null;
+// Beam montato: il campo può rinunciare al suo anello di focus (lo sostituisce il beam).
+const ready = ref(false);
 
 function radius() {
     if (props.radius != null) return props.radius;
@@ -71,6 +73,7 @@ async function load() {
         root = reactDom.createRoot(mount.value);
         await nextTick();
         render();
+        ready.value = true;
     } catch (e) {
         console.error('border-beam non disponibile', e);
     }
@@ -87,11 +90,12 @@ onBeforeUnmount(() => {
     (window.cancelIdleCallback ?? clearTimeout)(idleId);
     root?.unmount();
     root = null;
+    ready.value = false;
 });
 </script>
 
 <template>
-    <div ref="host" class="beam-host">
+    <div ref="host" class="beam-host" :class="{ 'has-beam': ready }">
         <slot />
         <div ref="mount" class="beam-mount" aria-hidden="true" />
     </div>

@@ -367,6 +367,9 @@ main{ flex: 1; }
 .beam-host{ position: relative; }
 .beam-mount{ position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .beam-mount *{ pointer-events: none; }
+/* Col beam attivo l'anello di focus del campo si sovrappone al beam: lo togliamo.
+   Senza beam (reduced motion, libreria non caricata) resta il focus normale. */
+.beam-host.has-beam > .control:focus{ border-color: var(--border-input); box-shadow: none; }
 
 /* Transizione di salvataggio (distortion-waves, lib/pageWave.js): foto dello schermo
    fissata sopra tutto durante il cambio pagina, poi l'onda la trasforma nella nuova. */
