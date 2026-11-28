@@ -20,7 +20,7 @@ const props = defineProps({
     targetUserId: { type: [Number, String], default: null },
 });
 
-const emit = defineEmits(['set', 'back', 'save', 'save-and-add', 'publish-now']);
+const emit = defineEmits(['set', 'back', 'save', 'save-and-add', 'publish-now', 'prepare-wave']);
 
 const genLoading = ref(false); // anteprima (articolo o testo social unico)
 const socialLoading = ref(false); // "Genera versione social"
@@ -382,7 +382,7 @@ async function runSocialVersion() {
         </ConfirmModal>
 
         <!-- Azioni -->
-        <div class="pf-actions">
+        <div class="pf-actions" @pointerenter="emit('prepare-wave')" @focusin="emit('prepare-wave')">
             <button type="button" class="btn btn-secondary" @click="emit('back')">← Indietro</button>
             <div class="spacer"></div>
             <button type="button" class="btn btn-secondary" :disabled="!canSave || saving"

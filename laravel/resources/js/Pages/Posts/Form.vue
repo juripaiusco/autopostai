@@ -1,12 +1,13 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, http, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import PageHeader from '@/Components/Layout/PageHeader.vue';
 import StepBar from '@/Components/Posts/StepBar.vue';
 import StepWrite from '@/Components/Posts/StepWrite.vue';
 import StepMedia from '@/Components/Posts/StepMedia.vue';
 import StepPublish from '@/Components/Posts/StepPublish.vue';
+import SaveWave from '@/Components/UI/SaveWave.vue';
 import { normalizeContent } from '@/lib/postText.js';
 
 const props = defineProps({
@@ -125,6 +126,7 @@ const seriesCopyWarning = computed(() => {
 
 const step = ref(0);
 const saving = ref(false);
+const saveWave = ref(null); // onda di salvataggio sulla card (pulsanti del passo Pubblica)
 
 const STEP_LABELS = ['Scrivi', 'Media', 'Pubblica'];
 
@@ -205,6 +207,13 @@ function buildPayload(action) {
 function submit(action) {
     saving.value = true;
     const payload = buildPayload(action);
+    // Onda e richiesta partono insieme; la risposta (e quindi il cambio pagina)
+    // aspetta la fine dell'onda, così non viene tagliata a metà.
+    const waveDone = saveWave.value?.play() ?? Promise.resolve();
+    const releaseResponse = http.onResponse(async (response) => {
+        await waveDone;
+        return response;
+    });
     const options = {
         forceFormData: true,
         // Inertia 3 su post/put tiene lo stato del componente di default:
@@ -212,7 +221,10 @@ function submit(action) {
         // copia) e il form restava quello dell'originale. Lo stato si tiene
         // solo con errori di validazione, per non perdere quanto inserito.
         preserveState: 'errors',
-        onFinish: () => { saving.value = false; },
+        onFinish: () => {
+            releaseResponse();
+            saving.value = false;
+        },
     };
     if (props.mode === 'edit') {
         router.put(route('posts.update', props.post.id), payload, options);
@@ -231,42 +243,44 @@ function submit(action) {
         </template>
 
         <div class="acc-content">
-            <div class="card card-pad">
-                <StepBar :current="step" :labels="STEP_LABELS" :free-nav="mode === 'edit'" @goto="goto" />
+            <SaveWave ref="saveWave">
+                <div class="card card-pad">
+                    <StepBar :current="step" :labels="STEP_LABELS" :free-nav="mode === 'edit'" @goto="goto" />
 
-                <div v-if="seriesCopyWarning" class="pf-series-warn" role="alert">
-                    <strong>Attenzione: rischio doppia pubblicazione.</strong>
-                    Questa copia uscirà alle {{ seriesCopyWarning }}, tra meno di un'ora, sugli stessi canali del post originale.
-                    Adatta canali e contenuto (o cambia data) prima che parta, altrimenti verrà pubblicata due volte.
-                </div>
-
-                <div v-if="errorMessages.length" class="pf-errors" role="alert">
-                    <strong>Il post non è stato salvato:</strong>
-                    <ul>
-                        <li v-for="(message, i) in errorMessages" :key="i">{{ message }}</li>
-                    </ul>
-                </div>
-
-                <Transition name="pf-step" mode="out-in">
-                    <div class="pf-step-content" :key="step">
-                        <StepWrite v-if="step === 0" :form="form" :channels="channels" :users="users"
-                            :mode="mode" :owner="post?.owner ?? null" :target-user-id="targetUserId"
-                            @set="set" @toggle-channel="toggleChannel" @set-channel-option="setChannelOption" />
-                        <StepMedia v-else-if="step === 1" :form="form" :target-user-id="targetUserId"
-                            :image-models="imageModels" :default-image-model="defaultImageModel" @set="set" />
-                        <StepPublish v-else :form="form" :channels="channels" :saving="saving" :mode="mode"
-                            :target-user-id="targetUserId"
-                            @set="set" @back="back" @save="submit('save')" @save-and-add="submit('save_and_add')"
-                            @publish-now="submit('publish_now')" />
+                    <div v-if="seriesCopyWarning" class="pf-series-warn" role="alert">
+                        <strong>Attenzione: rischio doppia pubblicazione.</strong>
+                        Questa copia uscirà alle {{ seriesCopyWarning }}, tra meno di un'ora, sugli stessi canali del post originale.
+                        Adatta canali e contenuto (o cambia data) prima che parta, altrimenti verrà pubblicata due volte.
                     </div>
-                </Transition>
 
-                <div v-if="step < 2" class="pf-footer">
-                    <button v-if="step > 0" type="button" class="btn btn-secondary" @click="back">← Indietro</button>
-                    <div class="spacer"></div>
-                    <button type="button" class="btn btn-dark" :disabled="!canAdvance" @click="next">Avanti →</button>
+                    <div v-if="errorMessages.length" class="pf-errors" role="alert">
+                        <strong>Il post non è stato salvato:</strong>
+                        <ul>
+                            <li v-for="(message, i) in errorMessages" :key="i">{{ message }}</li>
+                        </ul>
+                    </div>
+
+                    <Transition name="pf-step" mode="out-in">
+                        <div class="pf-step-content" :key="step">
+                            <StepWrite v-if="step === 0" :form="form" :channels="channels" :users="users"
+                                :mode="mode" :owner="post?.owner ?? null" :target-user-id="targetUserId"
+                                @set="set" @toggle-channel="toggleChannel" @set-channel-option="setChannelOption" />
+                            <StepMedia v-else-if="step === 1" :form="form" :target-user-id="targetUserId"
+                                :image-models="imageModels" :default-image-model="defaultImageModel" @set="set" />
+                            <StepPublish v-else :form="form" :channels="channels" :saving="saving" :mode="mode"
+                                :target-user-id="targetUserId"
+                                @set="set" @back="back" @save="submit('save')" @save-and-add="submit('save_and_add')"
+                                @publish-now="submit('publish_now')" @prepare-wave="saveWave?.prepare()" />
+                        </div>
+                    </Transition>
+
+                    <div v-if="step < 2" class="pf-footer">
+                        <button v-if="step > 0" type="button" class="btn btn-secondary" @click="back">← Indietro</button>
+                        <div class="spacer"></div>
+                        <button type="button" class="btn btn-dark" :disabled="!canAdvance" @click="next">Avanti →</button>
+                    </div>
                 </div>
-            </div>
+            </SaveWave>
         </div>
     </AppLayout>
 </template>
