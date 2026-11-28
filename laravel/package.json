@@ -30,6 +30,7 @@
         "@tiptap/starter-kit": "^3.33.0",
         "@tiptap/vue-3": "^3.33.0",
         "@vitejs/plugin-vue": "^6.0.7",
+        "distortion-waves": "^0.1.0",
         "emoji-picker-element": "^1.29.1",
         "emoji-picker-element-data": "^1.8.0",
         "img-fx": "^0.5.1",
