@@ -3,12 +3,17 @@
 // React, quindi la montiamo come "isola" sopra il contenuto dello slot (stesso
 // schema di ImageGenLoader): React e border-beam sono chunk lazy, scaricati in
 // idle. Il beam è puro CSS (gradienti + maschere) e non intercetta i click.
-// Colore: palette "ice" a tinta fissa = praticamente il brand #38BDF8.
+// Colore: la libreria ha solo palette fisse. Due beam sincronizzati uno sopra
+// l'altro: "colorful" (attenuata, con la sua deriva di tinta) per gli accenti e
+// "ice" a tinta fissa (≈ brand #38BDF8) più forte, così l'azzurro resta dominante.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     active: { type: Boolean, default: false },
-    variant: { type: String, default: 'ice' },
+    variant: { type: String, default: 'colorful' },
+    accent: { type: String, default: 'ice' }, // null = solo `variant`
+    variantStrength: { type: Number, default: 0.6 },
+    accentStrength: { type: Number, default: 0.85 },
     radius: { type: Number, default: null }, // px; se assente, dal border-radius del contenuto
 });
 
@@ -25,23 +30,31 @@ function radius() {
     return el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 : 0;
 }
 
+function layer(colorVariant, strength, staticColors) {
+    return React.createElement(
+        Beam,
+        {
+            size: 'md',
+            colorVariant,
+            strength,
+            staticColors,
+            theme: 'auto',
+            active: props.active,
+            borderRadius: radius(),
+            style: { position: 'absolute', inset: 0 },
+        },
+        React.createElement('div', { style: { width: '100%', height: '100%' } }),
+    );
+}
+
 function render() {
     if (!root) return;
-    root.render(
-        React.createElement(
-            Beam,
-            {
-                size: 'md',
-                colorVariant: props.variant,
-                staticColors: true,
-                theme: 'auto',
-                active: props.active,
-                borderRadius: radius(),
-                style: { position: 'absolute', inset: 0 },
-            },
-            React.createElement('div', { style: { width: '100%', height: '100%' } }),
-        ),
-    );
+    root.render(React.createElement(
+        React.Fragment,
+        null,
+        layer(props.variant, props.variantStrength, false),
+        props.accent ? layer(props.accent, props.accentStrength, true) : null,
+    ));
 }
 
 async function load() {
