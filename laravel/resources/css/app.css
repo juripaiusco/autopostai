@@ -25,6 +25,14 @@
     --sky-100:    #e0f2fe;
     --ink:        #1f2937;   /* gray-800 · "blue dark", titoli, bottoni scuri */
     --orb-ink:    var(--sky); /* inchiostro Thinking orb (animazione generazione AI) */
+    /* Palette mosaico img-fx "pixels-organic" (generazione immagine AI). Stessa
+       struttura del preset originale (slot uguali al fondo = zone "vuote"), tinta sky. */
+    --genfx-bg: var(--bg-sunken);
+    --genfx-1:  #bae6fd;
+    --genfx-2:  #f0f9ff;
+    --genfx-3:  #e0f2fe;
+    --genfx-4:  #e0f2fe;
+    --genfx-5:  var(--sky);
 
     /* ---------- NEUTRI (scala gray Tailwind) ---------- */
     --gray-900: #111827;
@@ -193,6 +201,13 @@
         --sky-100:    #0f2d44;
         --sky-200:    #164e6e;
         --ink:        #f3f4f6;   /* "ink" come testo → chiaro */
+
+        /* Mosaico img-fx su fondo scuro */
+        --genfx-1:  var(--genfx-bg);
+        --genfx-2:  #0c4a6e;
+        --genfx-3:  var(--sky);
+        --genfx-4:  var(--genfx-bg);
+        --genfx-5:  #7dd3fc;
 
         /* Scala gray invertita: 900 = testo più forte, 100 = canvas */
         --gray-900: #f9fafb;

@@ -7,6 +7,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ### Miglioramenti
 - Mentre l'AI scrive il testo del post compare un'animazione a tutta pagina, al posto della rotellina sull'editor: si capisce subito che il lavoro è in corso.
+- Mentre l'AI genera un'immagine compare un mosaico animato azzurro, da cui l'immagine pronta prende forma.
 
 ## [2.5.0] — 2026-11-26
 

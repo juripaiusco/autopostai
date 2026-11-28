@@ -6,6 +6,7 @@ import ConfirmModal from '@/Components/ConfirmModal.vue';
 import ComboboxSelect from '@/Components/UI/ComboboxSelect.vue';
 import OptionRow from '@/Components/UI/OptionRow.vue';
 import ToggleSwitch from '@/Components/UI/ToggleSwitch.vue';
+import ImageGenLoader from '@/Components/Posts/ImageGenLoader.vue';
 import { hasCustomTemplate } from '@/lib/newsletterTemplate.js';
 
 const props = defineProps({
@@ -104,6 +105,8 @@ const genResultUrl = ref(null);
 const genResultFilename = ref(null);
 const genFromArchive = ref(false); // true se il risultato mostrato viene dall'archivio (gia' aggiunto al post)
 const genError = ref(null);
+const genPendingUrl = ref(null); // immagine pronta, in attesa che l'animazione la riveli
+const genFxFailed = ref(false); // animazione img-fx non disponibile → spinner classico
 let pollTimer = null;
 
 // Sempre il default all'apertura: la scelta non viene ricordata.
@@ -125,8 +128,10 @@ async function pollJobStatus(jobId) {
             genResultUrl.value = json.url;
             genResultFilename.value = json.filename;
             genFromArchive.value = false;
-            genStep.value = 2;
             archiveLoaded.value = false; // il prossimo tab Archivio rifa' il fetch e la mostra
+            // Con l'animazione: si passa al risultato quando l'immagine è "rivelata".
+            if (genFxFailed.value) genStep.value = 2;
+            else genPendingUrl.value = json.url;
             return;
         }
         if (json.status === 'failed') {
@@ -145,6 +150,7 @@ async function handleGenerate() {
     if (!genPrompt.value.trim() || !genModel.value) return;
     genStep.value = 1;
     genError.value = null;
+    genPendingUrl.value = null;
     stopPolling();
     try {
         const res = await fetch(route('posts.image-generate', props.targetUserId), {
@@ -172,9 +178,15 @@ async function saveAndUse() {
     tab.value = 'carica';
 }
 
+function onGenFxFailed() {
+    genFxFailed.value = true;
+    if (genPendingUrl.value) genStep.value = 2; // il job era già finito
+}
+
 function resetGenState() {
     stopPolling();
     genStep.value = 0;
+    genPendingUrl.value = null;
     genPrompt.value = '';
     genResultUrl.value = null;
     genResultFilename.value = null;
@@ -184,6 +196,7 @@ function resetGenState() {
 function regenerate() {
     stopPolling();
     genStep.value = 0;
+    genPendingUrl.value = null;
     genResultUrl.value = null;
     genResultFilename.value = null;
     genFromArchive.value = false;
@@ -310,9 +323,10 @@ async function confirmDeleteArchive() {
                         </div>
                     </div>
 
-                    <div v-else-if="genStep === 1" class="pf-gen-loading">
-                        <div class="pf-spinner"></div>
-                        <div class="pf-gen-loading-title">Generazione in corso…</div>
+                    <div v-else-if="genStep === 1" class="pf-gen-loading" :class="{ 'pf-gen-loading--fx': !genFxFailed }">
+                        <div v-if="genFxFailed" class="pf-spinner"></div>
+                        <ImageGenLoader v-else :image-url="genPendingUrl" @revealed="genStep = 2" @failed="onGenFxFailed" />
+                        <div class="pf-gen-loading-title">{{ genPendingUrl ? 'Ci siamo…' : 'Generazione in corso…' }}</div>
                         <div class="pf-gen-loading-sub">"{{ genPrompt }}"</div>
                         <div class="pf-gen-loading-sub">Modello: {{ genModelName }}</div>
                     </div>

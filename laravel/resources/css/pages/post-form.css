@@ -180,6 +180,8 @@
 .pf-note svg { color: var(--g500); width: 15px; height: 15px; flex-shrink: 0; }
 
 .pf-gen-loading { text-align: center; padding: 52px 0; }
+.pf-gen-loading--fx { padding: 24px 0 32px; display: flex; flex-direction: column; align-items: center; }
+.pf-gen-loading--fx .pf-genfx { margin-bottom: 18px; border-radius: 12px; overflow: hidden; }
 .pf-gen-loading-title { font-weight: 700; color: var(--ink); margin-bottom: 6px; }
 .pf-gen-loading-sub { font-size: 13.5px; color: var(--g500); }
 
