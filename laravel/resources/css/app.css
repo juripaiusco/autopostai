@@ -371,6 +371,13 @@ main{ flex: 1; }
 /* pulse-outside: beam dietro il campo (lo sfondo del campo nasconde la parte interna dell'alone) */
 .beam-host.is-outside > .control{ position: relative; z-index: 1; }
 .beam-host.is-outside > .beam-mount{ z-index: 0; }
+/* L'alone della libreria (palette "ice") tende al ciano ed è tenue: sotto ci mettiamo un
+   alone nostro nel colore brand (--sky = #38BDF8) che pulsa allo stesso ritmo (2,3 s). */
+.beam-host.has-beam.is-outside.is-active > .control{ animation: beamSkyPulse 2.3s ease-in-out infinite; }
+@keyframes beamSkyPulse{
+    0%, 100%{ box-shadow: 0 0 14px 1px color-mix(in srgb, var(--sky) 38%, transparent), 0 0 0 1px color-mix(in srgb, var(--sky) 55%, transparent); }
+    50%{ box-shadow: 0 0 28px 4px color-mix(in srgb, var(--sky) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--sky) 75%, transparent); }
+}
 /* Col beam attivo il bordo del campo resta appena accennato (come nella demo il beam
    FA da bordo) e niente anello di focus. Senza beam (reduced motion, libreria non
    caricata) resta il focus normale. */

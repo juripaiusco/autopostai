@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div ref="host" class="beam-host" :class="{ 'has-beam': ready, 'is-outside': outside }">
+    <div ref="host" class="beam-host" :class="{ 'has-beam': ready, 'is-outside': outside, 'is-active': active }">
         <slot />
         <div ref="mount" class="beam-mount" aria-hidden="true" />
     </div>
