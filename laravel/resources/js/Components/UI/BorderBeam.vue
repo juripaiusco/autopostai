@@ -27,6 +27,9 @@ let idleId = null;
 let darkMq = null;
 // Beam montato: il campo può rinunciare al suo anello di focus (lo sostituisce il beam).
 const ready = ref(false);
+// Alone esterno (pulse-outside): il livello del beam va DIETRO il campo, così lo
+// sfondo pieno del campo copre la parte interna e resta solo l'alone fuori.
+const outside = ref(false);
 
 function radius() {
     if (props.radius != null) return props.radius;
@@ -37,6 +40,7 @@ function radius() {
 function render() {
     if (!root) return;
     const dark = darkMq.matches;
+    outside.value = !dark && props.lightSize === 'pulse-outside';
     root.render(React.createElement(
         Beam,
         {
@@ -106,7 +110,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div ref="host" class="beam-host" :class="{ 'has-beam': ready }">
+    <div ref="host" class="beam-host" :class="{ 'has-beam': ready, 'is-outside': outside }">
         <slot />
         <div ref="mount" class="beam-mount" aria-hidden="true" />
     </div>

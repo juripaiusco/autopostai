@@ -365,9 +365,12 @@ main{ flex: 1; }
 @keyframes spin{ to{ transform: rotate(360deg); } }
 /* Bordo luminoso (border-beam, Components/UI/BorderBeam.vue): il beam sta sopra il campo senza toccarne i click */
 /* grid: il campo diventa blocco, niente spazio sotto (il beam altrimenti correva 6px sotto il bordo) */
-.beam-host{ position: relative; display: grid; }
+.beam-host{ position: relative; display: grid; isolation: isolate; }
 .beam-mount{ position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .beam-mount *{ pointer-events: none; }
+/* pulse-outside: beam dietro il campo (lo sfondo del campo nasconde la parte interna dell'alone) */
+.beam-host.is-outside > .control{ position: relative; z-index: 1; }
+.beam-host.is-outside > .beam-mount{ z-index: 0; }
 /* Col beam attivo il bordo del campo resta appena accennato (come nella demo il beam
    FA da bordo) e niente anello di focus. Senza beam (reduced motion, libreria non
    caricata) resta il focus normale. */
