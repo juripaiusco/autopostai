@@ -289,7 +289,9 @@ class DashboardMetrics
         // Gli altri (SMTP) usano i contatti FaPer3: vedi newsletterFollowers().
         $listUsers = $snapshots->where('channel', 'newsletter')->pluck('user_id')->unique()->values()->all();
 
-        $byChannel = $snapshots->groupBy('channel')->map(function (Collection $rows) use ($start) {
+        // toBase(): senza snapshot resterebbe una Eloquent\Collection, il cui only()
+        // filtra per chiave primaria dei modelli (crash sugli array del filtro canale).
+        $byChannel = $snapshots->toBase()->groupBy('channel')->map(function (Collection $rows) use ($start) {
             $value = 0;
             $delta = 0;
             $current = false;

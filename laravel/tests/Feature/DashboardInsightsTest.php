@@ -215,6 +215,18 @@ it('narrows the whole dashboard to the channel filter', function () {
         ->and($all['recentPosts'])->toHaveCount(2);
 });
 
+it('filters by channel also when there are no follower snapshots', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    insightsPost($user, '2026-11-03 10:00:00', ['instagram' => '9']);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10', 'channel' => 'instagram'])['metrics'];
+
+    expect($m['channel'])->toBe('instagram')
+        ->and($m['stats']['posts']['value'])->toBe(1)
+        ->and($m['stats']['followers']['value'])->toBeNull();
+});
+
 it('counts Mailchimp/Brevo campaigns from their report and list subscribers as followers', function () {
     $this->travelTo('2026-11-26 12:00:00');
     $user = insightsUser();
