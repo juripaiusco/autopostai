@@ -176,3 +176,22 @@ it('sums reactions in stats, series and per channel, null when no platform gives
         ->and($ch['instagram']['reactions'])->toBeNull()
         ->and($ch['newsletter']['reactions'])->toBeNull();
 });
+
+it('gives the chart series per channel with the same points as the overall series', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    $a = insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1', 'instagram' => '9']);
+    PostInsight::factory()->for($a)->create(['channel' => 'facebook', 'views' => 300, 'reactions' => 10]);
+    PostInsight::factory()->for($a)->create(['channel' => 'instagram', 'views' => 100, 'reactions' => 5]);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+    $fb = collect($m['series_by_channel']['facebook']);
+
+    expect(array_keys($m['series_by_channel']))->toBe(['facebook', 'instagram', 'linkedin', 'wordpress', 'newsletter'])
+        ->and($fb)->toHaveCount(count($m['series']))
+        ->and($fb->sum('views'))->toBe(300)
+        ->and($fb->sum('reactions'))->toBe(10)
+        ->and($fb->sum('posts'))->toBe(1)
+        ->and(collect($m['series_by_channel']['linkedin'])->sum('posts'))->toBe(0)
+        ->and(collect($m['series'])->sum('views'))->toBe(400);
+});

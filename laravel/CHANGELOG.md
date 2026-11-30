@@ -9,6 +9,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 - Nella lista post la colonna «Attività» mostra anche visualizzazioni e persone raggiunte su Facebook, Instagram e LinkedIn (dettaglio passando sopra la cella); negli ultimi post della dashboard le visualizzazioni sono nella stessa colonna.
 - In dashboard la tabella «Metriche per canale» mette tutti i canali a confronto sugli stessi indicatori, reazioni comprese. La newsletter conta come un canale: email aperte come visualizzazioni, email consegnate come persone raggiunte, contatti attivi come follower; entra anche nei totali in alto.
 - In dashboard i riquadri in alto sono otto: si aggiungono «Reazioni» accanto alle visualizzazioni e «Follower» (social più contatti della newsletter, con la variazione nel periodo).
+- Il grafico «Andamento comunicazione» mostra anche le reazioni e ha un menu per vedere tutti i canali insieme oppure uno solo.
 
 ## [2.6.1] — 2026-11-30
 

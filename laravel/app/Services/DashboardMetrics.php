@@ -129,6 +129,13 @@ class DashboardMetrics
             ],
             'granularity' => $this->granularity(),
             'series' => $this->series($postsOut, $received, $insights),
+            // Stessa serie per singolo canale (filtro del grafico «Andamento»):
+            // posts = uscite su quel canale. Pochi punti per canale, si manda tutto.
+            'series_by_channel' => collect(array_keys(User::CHANNELS))->mapWithKeys(fn ($id) => [$id => $this->series(
+                $outputs->where('channel', $id),
+                $received->where('channel', $id),
+                $insights->where('channel', $id),
+            )])->all(),
             'channels' => collect(array_keys(User::CHANNELS))->map(fn ($id) => [
                 'id' => $id,
                 'posts' => $this->between($outputs->where('channel', $id), $start)->count(),

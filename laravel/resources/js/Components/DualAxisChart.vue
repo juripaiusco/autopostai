@@ -4,17 +4,21 @@ import { bezierPath } from '@/data/chartHelpers';
 import { fmtNum } from '@/data/dashboardMock';
 import Icon from '@/Components/Icon.vue';
 
-// data: [{ label, title?, posts, comments, views }] per giorno/settimana/mese
-// del periodo scelto, da DashboardMetrics. label = asse X, title = tooltip.
-// Tre serie insieme, due scale: visualizzazioni (migliaia) ad area sull'asse
-// sx; pubblicazioni e commenti (conteggi piccoli) come linee sull'asse dx,
-// che condividono. Se nel periodo non ci sono visualizzazioni (insights non
-// ancora letti) l'asse sx torna alle pubblicazioni e il dx ai soli commenti.
+// data: [{ label, title?, posts, comments, views, reactions }] per giorno/
+// settimana/mese del periodo scelto (tutti i canali o uno solo), da
+// DashboardMetrics. label = asse X, title = tooltip.
+// Serie insieme, due scale: visualizzazioni (migliaia) ad area sull'asse sx;
+// pubblicazioni, commenti e reazioni (conteggi più piccoli) come linee
+// sull'asse dx, che condividono. Senza visualizzazioni (insights non ancora
+// letti, o canale che non le ha) l'asse sx torna alle pubblicazioni.
+// La linea delle reazioni compare solo se ce ne sono.
 const props = defineProps({
     data: { type: Array, required: true },
 });
 
 const hasViews = computed(() => props.data.some((d) => (d.views ?? 0) > 0));
+const hasReactions = computed(() => props.data.some((d) => (d.reactions ?? 0) > 0));
+const rv = (d) => d.reactions ?? 0;
 const pv = (d) => (hasViews.value ? d.views ?? 0 : d.posts);
 
 const W = 680, H = 230;
@@ -35,7 +39,7 @@ const n = computed(() => props.data.length);
 const niceTop = (max, headroom) => 4 * Math.max(1, Math.ceil((max * headroom) / 4));
 const maxV = computed(() => niceTop(Math.max(0, ...props.data.map(pv)), 1.12));
 // Asse dx: commenti, e con le visualizzazioni a sx anche le pubblicazioni.
-const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => (hasViews.value ? Math.max(d.comments, d.posts) : d.comments))), 1.18));
+const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => Math.max(d.comments, rv(d), hasViews.value ? d.posts : 0))), 1.18));
 
 // Un solo punto (periodo di un giorno): al centro.
 const xOf = (i) => (n.value > 1 ? PL + (i / (n.value - 1)) * IW : PL + IW / 2);
@@ -53,6 +57,10 @@ const commentsPts = computed(() => props.data.map((d, i) => [xOf(i), yC(d.commen
 // Pubblicazioni sull'asse dx: solo quando a sx ci sono le visualizzazioni.
 const postsRightPts = computed(() => props.data.map((d, i) => [xOf(i), yC(d.posts)]));
 const postsRightLine = computed(() => bezierPath(postsRightPts.value));
+const reactionsPts = computed(() => props.data.map((d, i) => [xOf(i), yC(rv(d))]));
+const reactionsLine = computed(() => bezierPath(reactionsPts.value));
+// Titolo asse dx: le serie che ci stanno sopra.
+const rightAxisLabel = computed(() => [hasViews.value ? 'post' : null, 'comm.', hasReactions.value ? 'reaz.' : null].filter(Boolean).join(' · '));
 
 const postsLine = computed(() => bezierPath(postsPts.value));
 const commentsLine = computed(() => bezierPath(commentsPts.value));
@@ -126,6 +134,13 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                 <span class="chart-legend-label">Commenti</span>
                 <span class="chart-legend-axis">asse dx</span>
             </div>
+            <div v-if="hasReactions" class="chart-legend-item">
+                <div class="stat-icon-badge" style="background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface)); width: 26px; height: 26px">
+                    <Icon name="heart" :size="14" style="color: var(--danger)" />
+                </div>
+                <span class="chart-legend-label">Reazioni</span>
+                <span class="chart-legend-axis">asse dx</span>
+            </div>
         </div>
 
         <svg ref="svgEl" :viewBox="`0 0 ${W} ${H}`"
@@ -155,7 +170,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                   font-size="9.5" fill="var(--sky-strong)" font-weight="600">{{ hasViews ? 'views' : 'post' }}</text>
             <!-- Titolo asse dx allineato al bordo: «post · comm.» non entra nel margine. -->
             <text :x="W - 2" :y="PT - 6" text-anchor="end"
-                  font-size="9.5" fill="var(--primary)" font-weight="600">{{ hasViews ? 'post · comm.' : 'comm.' }}</text>
+                  font-size="9.5" fill="var(--primary)" font-weight="600">{{ rightAxisLabel }}</text>
             <template v-for="(d, i) in data" :key="'m' + i">
                 <text v-if="showLabel(i)" :x="xOf(i)" :y="H - 8" text-anchor="middle"
                       font-size="11" fill="var(--g400)">{{ d.label }}</text>
@@ -167,6 +182,8 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                   stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartReveal)" />
             <path v-if="hasViews" :d="postsRightLine" fill="none" stroke="var(--g500)" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartReveal)" />
+            <path v-if="hasReactions" :d="reactionsLine" fill="none" stroke="var(--danger)" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartReveal)" />
             <path :d="commentsLine" fill="none" stroke="var(--primary)" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"
                   stroke-dasharray="5 3" clip-path="url(#chartReveal)" />
@@ -176,6 +193,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                 <circle :cx="postsPts[0][0]" :cy="postsPts[0][1]" r="4.5" fill="var(--sky)" />
                 <circle :cx="commentsPts[0][0]" :cy="commentsPts[0][1]" r="4" fill="var(--primary)" />
                 <circle v-if="hasViews" :cx="postsRightPts[0][0]" :cy="postsRightPts[0][1]" r="4" fill="var(--g500)" />
+                <circle v-if="hasReactions" :cx="reactionsPts[0][0]" :cy="reactionsPts[0][1]" r="4" fill="var(--danger)" />
             </template>
 
             <template v-if="hover !== null">
@@ -187,6 +205,8 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                         r="4" fill="var(--bg-surface)" stroke="var(--primary)" stroke-width="2" />
                 <circle v-if="hasViews" :cx="postsRightPts[hover][0]" :cy="postsRightPts[hover][1]"
                         r="4" fill="var(--bg-surface)" stroke="var(--g500)" stroke-width="2" />
+                <circle v-if="hasReactions" :cx="reactionsPts[hover][0]" :cy="reactionsPts[hover][1]"
+                        r="4" fill="var(--bg-surface)" stroke="var(--danger)" stroke-width="2" />
             </template>
         </svg>
 
@@ -206,6 +226,11 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                 <Icon name="chat" :size="12" style="color: #93c5fd; flex-shrink: 0" />
                 <span style="color: #94a3b8">Commenti</span>
                 <b style="color: #fff; margin-left: auto">{{ hd.comments }}</b>
+            </div>
+            <div v-if="hasReactions" class="dual-tooltip__row">
+                <Icon name="heart" :size="12" style="color: #fda4af; flex-shrink: 0" />
+                <span style="color: #94a3b8">Reazioni</span>
+                <b style="color: #fff; margin-left: auto">{{ rv(hd).toLocaleString('it-IT') }}</b>
             </div>
         </div>
     </div>

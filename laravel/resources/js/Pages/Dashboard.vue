@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Icon.vue';
@@ -11,6 +11,8 @@ import WidgetHeader from '@/Components/Layout/WidgetHeader.vue';
 import TopChannelCard from '@/Components/Domain/TopChannelCard.vue';
 import ChannelMetricsPanel from '@/Components/Domain/ChannelMetricsPanel.vue';
 import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
+import ComboboxSelect from '@/Components/UI/ComboboxSelect.vue';
+import { CH_CONFIG } from '@/data/dashboardMock';
 import { rangeLabel } from '@/lib/dateRange';
 
 // Metriche da App\Services\DashboardMetrics: dati interni + insights delle
@@ -41,6 +43,20 @@ const range = computed(() => ({ from: props.metrics.period.from, to: props.metri
 const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to));
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
 const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
+
+// «Andamento comunicazione»: tutti i canali o uno solo. Le serie per canale
+// arrivano già nella pagina (metrics.series_by_channel): cambio istantaneo.
+const chartChannel = ref('all');
+const CHART_CHANNELS = [
+    { id: 'all', name: 'Tutti i canali' },
+    ...Object.keys(props.metrics.series_by_channel ?? {}).map((id) => ({ id, name: CH_CONFIG[id]?.label ?? id })),
+];
+const chartSeries = computed(() => (chartChannel.value === 'all'
+    ? props.metrics.series
+    : props.metrics.series_by_channel?.[chartChannel.value] ?? props.metrics.series));
+const chartChannelLabel = computed(() => CHART_CHANNELS.find((c) => c.id === chartChannel.value)?.name ?? 'Tutti i canali');
+// La X del combobox svuota il valore: si torna a «Tutti i canali».
+const setChartChannel = (id) => { chartChannel.value = id ?? 'all'; };
 
 // Follower: istantanea, niente trend % — al suo posto la variazione nel periodo.
 const followersSub = computed(() => {
@@ -112,8 +128,16 @@ function setRange({ from, to }) {
 
         <div class="card card-pad dash-card">
             <WidgetHeader title="Andamento comunicazione"
-                :sub="`Pubblicazioni, visualizzazioni e commenti ${GRANULARITY[metrics.granularity]} · ${period}`" />
-            <DualAxisChart :data="metrics.series" />
+                :sub="`${chartChannelLabel} · ${GRANULARITY[metrics.granularity]} · ${period}`">
+                <template #action>
+                    <div class="dash-chart-channel">
+                        <ComboboxSelect id="dash-chart-channel" :model-value="chartChannel" :options="CHART_CHANNELS"
+                            :option-label="(o) => o?.name ?? ''" :filter-keys="['name']"
+                            placeholder="Canale…" empty-text="Nessun canale" @update:model-value="setChartChannel" />
+                    </div>
+                </template>
+            </WidgetHeader>
+            <DualAxisChart :data="chartSeries" />
         </div>
 
         <div class="dash-grid">
