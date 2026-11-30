@@ -5,6 +5,9 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+### Miglioramenti
+- In dashboard i riquadri sono riordinati: in alto post pubblicati, persone raggiunte e visualizzazioni; sotto commenti ricevuti, risposte AI e uscite sui canali.
+
 ## [2.6.0] — 2026-11-30
 
 ### Novità

@@ -87,18 +87,19 @@ function setRange({ from, to }) {
             </div>
         </div>
 
+        <!-- Riga 1: risultati (post, persone raggiunte, visualizzazioni); riga 2: interazioni e uscite. -->
         <div class="stat-grid">
-            <DashStatWidget :index="0" icon="eye" label="Visualizzazioni" :value="s.views.value"
-                :sub="s.views.value === null ? 'in attesa dei dati dei social' : 'Facebook, Instagram, LinkedIn'"
-                :trend="s.views.trend" color="var(--sky)" :spark-data="s.views.spark" />
+            <DashStatWidget :index="0" icon="calendar" label="Post pubblicati" :value="s.posts.value" sub="vs periodo precedente" :trend="s.posts.trend" color="var(--g500)" :spark-data="s.posts.spark" />
             <DashStatWidget :index="1" icon="users" label="Persone raggiunte" :value="s.reach.value"
                 :sub="s.reach.value === null ? 'in attesa dei dati dei social' : 'somma per post'"
                 :trend="s.reach.trend" color="var(--success)" :spark-data="s.reach.spark"
                 title="Somma delle persone raggiunte da ogni post: chi ha visto più post conta più volte" />
-            <DashStatWidget :index="2" icon="calendar" label="Post pubblicati" :value="s.posts.value" sub="vs periodo precedente" :trend="s.posts.trend" color="var(--g500)" :spark-data="s.posts.spark" />
-            <DashStatWidget :index="3" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--sky-strong)" :spark-data="s.outputs.spark" />
-            <DashStatWidget :index="4" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
-            <DashStatWidget :index="5" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
+            <DashStatWidget :index="2" icon="eye" label="Visualizzazioni" :value="s.views.value"
+                :sub="s.views.value === null ? 'in attesa dei dati dei social' : 'Facebook, Instagram, LinkedIn'"
+                :trend="s.views.trend" color="var(--sky)" :spark-data="s.views.spark" />
+            <DashStatWidget :index="3" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
+            <DashStatWidget :index="4" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
+            <DashStatWidget :index="5" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--g500)" :spark-data="s.outputs.spark" />
         </div>
 
         <div class="card card-pad dash-card">
