@@ -175,7 +175,7 @@ function formatDate(value) {
                             <td class="status-td" data-label="Stato"><StatusPill :status="p.status" :monitoring-until="p.monitoringUntil" :sending="p.newsletter?.sending ?? false" /></td>
                             <td data-label="Pubblicazione">{{ formatDate(p.publishedAt) }}</td>
                             <td data-label="Attività">
-                                <PostActivity :comments="p.comments" :channels="p.channels" :newsletter="p.newsletter" />
+                                <PostActivity :comments="p.comments" :channels="p.channels" :newsletter="p.newsletter" :insights="p.insights" />
                             </td>
                             <td data-label="">
                                 <div class="row-actions">

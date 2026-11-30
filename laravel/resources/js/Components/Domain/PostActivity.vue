@@ -3,13 +3,16 @@ import { computed } from 'vue';
 import Icon from '@/Components/Icon.vue';
 import ChannelIcon from '@/Components/ChannelIcon.vue';
 
-// Cella "Attività" (lista post, post recenti Dashboard): commenti social +
-// invio newsletter, una metrica per riga così restano leggibili anche con
-// numeri grandi in una colonna stretta. newsletter = Post::newsletterProgress().
+// Cella "Attività" (lista post, post recenti Dashboard): commenti social,
+// insights dei social (visualizzazioni, persone raggiunte) e invio newsletter,
+// una metrica per riga così restano leggibili anche con numeri grandi in una
+// colonna stretta. newsletter = Post::newsletterProgress(),
+// insights = Post::insightsSummary() (null se il worker non ha ancora letto).
 const props = defineProps({
     comments: { type: Number, default: 0 },
     channels: { type: Array, default: () => [] },
     newsletter: { type: Object, default: null },
+    insights: { type: Object, default: null },
 });
 
 const hasSocial = computed(() => props.channels.some((c) => c !== 'newsletter'));
@@ -30,6 +33,24 @@ const openRate = computed(() => (delivered.value ? Math.round((smtp.value.opened
 
 const plural = (n, one, many) => `${n.toLocaleString('it-IT')} ${n === 1 ? one : many}`;
 
+const CH_LABEL = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+const ins = computed(() => (props.insights?.views != null || props.insights?.reach != null ? props.insights : null));
+
+// Tooltip insights: totali sui social letti, poi visualizzazioni per canale.
+const insTitle = computed(() => {
+    const i = ins.value;
+    if (!i) return '';
+    const parts = [];
+    if (i.views != null) parts.push(plural(i.views, 'visualizzazione', 'visualizzazioni'));
+    if (i.reach != null) parts.push(plural(i.reach, 'persona raggiunta', 'persone raggiunte'));
+    if (i.reactions != null) parts.push(plural(i.reactions, 'reazione', 'reazioni'));
+    if (i.shares != null) parts.push(plural(i.shares, 'condivisione', 'condivisioni'));
+    const perChannel = Object.entries(i.channels ?? {})
+        .filter(([, c]) => c.views != null)
+        .map(([id, c]) => `${CH_LABEL[id] ?? id} ${c.views.toLocaleString('it-IT')}`);
+    return parts.join(' · ') + (perChannel.length > 1 ? ` (views: ${perChannel.join(' · ')})` : '');
+});
+
 const nlTitle = computed(() => {
     const n = nl.value;
     if (!n) return '';
@@ -47,11 +68,24 @@ const nlTitle = computed(() => {
 </script>
 
 <template>
-    <div v-if="hasSocial || nl" class="activity" :title="nlTitle || null">
+    <div v-if="hasSocial || nl" class="activity" :title="[insTitle, nlTitle].filter(Boolean).join('\n') || null">
         <span v-if="hasSocial" class="activity__row" :title="plural(comments, 'commento', 'commenti')">
             <Icon name="chat" :size="13" class="activity__icon" />
             <span class="activity__val">{{ fmt(comments) }}</span>
         </span>
+
+        <template v-if="ins">
+            <span v-if="ins.views != null" class="activity__row">
+                <Icon name="eye" :size="13" class="activity__icon" />
+                <span class="activity__val">{{ fmt(ins.views) }}</span>
+                <span class="activity__muted">views</span>
+            </span>
+            <span v-if="ins.reach != null" class="activity__row">
+                <Icon name="users" :size="13" class="activity__icon" />
+                <span class="activity__val">{{ fmt(ins.reach) }}</span>
+                <span class="activity__muted">raggiunti</span>
+            </span>
+        </template>
 
         <template v-if="nl">
             <span v-if="nl.campaign" class="activity__row">

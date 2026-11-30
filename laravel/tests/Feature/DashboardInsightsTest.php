@@ -2,6 +2,7 @@
 
 use App\Mcp\Servers\FaPer3Server;
 use App\Mcp\Tools\GetPost;
+use App\Mcp\Tools\ListPosts;
 use App\Models\FollowerSnapshot;
 use App\Models\Post;
 use App\Models\PostInsight;
@@ -120,7 +121,7 @@ it('adds views to recent posts and insights to the post page and get_post', func
     PostInsight::factory()->for($post)->create(['channel' => 'linkedin', 'views' => 30, 'clicks' => 4]);
 
     $recent = collect(dashboardProps($user)['recentPosts'])->firstWhere('id', $post->id);
-    expect($recent['views'])->toBe(150);
+    expect($recent['insights']['views'])->toBe(150);
 
     $this->actingAs($user)->get(route('posts.show', $post))
         ->assertInertia(fn (Assert $page) => $page
@@ -131,4 +132,30 @@ it('adds views to recent posts and insights to the post page and get_post', func
     FaPer3Server::actingAs(withMcp($user))->tool(GetPost::class, ['post_id' => $post->id])
         ->assertOk()
         ->assertSee(['"insights"', '"clicks":4']);
+});
+
+it('summarizes insights for the post list activity cell and list_posts', function () {
+    $user = insightsUser();
+    $read = insightsPost($user, now()->subDays(2)->toDateTimeString(), ['facebook' => '1_1', 'instagram' => '9']);
+    $unread = insightsPost($user, now()->subDay()->toDateTimeString(), ['facebook' => '1_2']);
+    PostInsight::factory()->for($read)->create(['channel' => 'facebook', 'views' => 300, 'reach' => 200, 'reactions' => 10, 'shares' => 2]);
+    PostInsight::factory()->for($read)->create(['channel' => 'instagram', 'views' => 100, 'reach' => null, 'reactions' => 5, 'shares' => 0]);
+
+    $rows = null;
+    $this->actingAs($user)->get(route('posts'))
+        ->assertInertia(function (Assert $page) use (&$rows) {
+            $rows = collect($page->toArray()['props']['posts']['data'])->keyBy('id');
+        });
+
+    expect($rows[$read->id]['insights'])->toMatchArray([
+        'views' => 400,
+        'reach' => 200, // il null di Instagram non conta
+        'reactions' => 15,
+        'shares' => 2,
+        'channels' => ['facebook' => ['views' => 300, 'reach' => 200], 'instagram' => ['views' => 100, 'reach' => null]],
+    ])->and($rows[$unread->id]['insights'])->toBeNull();
+
+    FaPer3Server::actingAs(withMcp($user))->tool(ListPosts::class)
+        ->assertOk()
+        ->assertSee(['"insights"', '"views":400']);
 });

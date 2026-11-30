@@ -70,7 +70,7 @@ class PostController extends Controller
         }
 
         $posts = $query
-            ->with('user:id,name')
+            ->with(['user:id,name', 'insights'])
             ->withCount('comments')
             ->orderBy($sortColumn, $dir)
             ->orderByDesc('id')
@@ -92,6 +92,8 @@ class PostController extends Controller
                 'publishedAt' => $p->published_at?->toIso8601String(),
                 'comments' => $p->comments_count,
                 'newsletter' => $p->newsletterProgress(),
+                // Insights social (worker insights_get): views/reach per la cella «Attività», null se non letti.
+                'insights' => $p->insightsSummary(),
                 'cover' => $p->coverUrl(),
                 'thumb' => $p->thumbGradient(),
             ]);

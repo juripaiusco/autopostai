@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_posts')]
 #[Title('Elenco post')]
-#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, periodo di pubblicazione (from/to), ordinamento, paginazione. Per il dettaglio di un post usa get_post.')]
+#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, periodo di pubblicazione (from/to), ordinamento, paginazione. Per ogni post commenti, invio newsletter e insights dei social (visualizzazioni, persone raggiunte, reazioni, condivisioni; null = non ancora letti). Per il dettaglio di un post usa get_post.')]
 #[IsReadOnly]
 class ListPosts extends Tool
 {
@@ -53,7 +53,7 @@ class ListPosts extends Tool
         }
 
         $posts = $query
-            ->with('user:id,name')
+            ->with(['user:id,name', 'insights'])
             ->withCount('comments')
             ->orderBy($sortColumn, $data['direction'] ?? 'desc')
             ->orderByDesc('id')
@@ -74,6 +74,7 @@ class ListPosts extends Tool
                 'comments' => $p->comments_count,
                 // Invio newsletter: sent/total/opened per smtp_custom, campaign=true per Mailchimp/Brevo, null se assente.
                 'newsletter' => $p->newsletterProgress(),
+                'insights' => $p->insightsSummary(),
                 'url' => route('posts.show', $p),
             ])->all(),
         ]);

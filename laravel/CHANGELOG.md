@@ -5,6 +5,9 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+### Miglioramenti
+- Nella lista post la colonna «Attività» mostra anche visualizzazioni e persone raggiunte su Facebook, Instagram e LinkedIn (dettaglio passando sopra la cella); negli ultimi post della dashboard le visualizzazioni sono nella stessa colonna.
+
 ## [2.6.1] — 2026-11-30
 
 ### Miglioramenti

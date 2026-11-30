@@ -164,12 +164,33 @@ class Post extends Model
             ->all();
     }
 
-    /** Somma delle visualizzazioni sui canali letti; null se nessun canale ha il dato. */
-    public function viewsTotal(): ?int
+    /**
+     * Riepilogo insights per liste (cella «Attività», ultimi post in dashboard,
+     * MCP list_posts): somme sui canali letti di views, reach, reazioni e
+     * condivisioni — ognuna null se nessun canale ha il dato — più views/reach
+     * per canale per il tooltip. null se il worker non ha ancora letto il post.
+     */
+    public function insightsSummary(): ?array
     {
-        $views = $this->insights->pluck('views')->filter(fn ($v) => $v !== null);
+        if ($this->insights->isEmpty()) {
+            return null;
+        }
 
-        return $views->isEmpty() ? null : (int) $views->sum();
+        $sum = function (string $metric): ?int {
+            $values = $this->insights->pluck($metric)->filter(fn ($v) => $v !== null);
+
+            return $values->isEmpty() ? null : (int) $values->sum();
+        };
+
+        return [
+            'views' => $sum('views'),
+            'reach' => $sum('reach'),
+            'reactions' => $sum('reactions'),
+            'shares' => $sum('shares'),
+            'channels' => $this->insights
+                ->mapWithKeys(fn (PostInsight $i) => [$i->channel => ['views' => $i->views, 'reach' => $i->reach]])
+                ->all(),
+        ];
     }
 
     /**
