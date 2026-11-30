@@ -8,6 +8,7 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 ### Miglioramenti
 - In dashboard i riquadri sono riordinati: in alto post pubblicati, persone raggiunte e visualizzazioni; sotto commenti ricevuti, risposte AI e uscite sui canali.
 - Il grafico «Andamento comunicazione» mostra insieme pubblicazioni, visualizzazioni e commenti, senza dover scegliere cosa vedere.
+- «Distribuzione per canale» mostra in tre anelli la quota di ogni canale su pubblicazioni, visualizzazioni e commenti, con le percentuali accanto; al posto di «Canale più attivo» c'è «Canali in evidenza», con il canale che guida ciascuna delle tre metriche.
 
 ## [2.6.0] — 2026-11-30
 

@@ -3,92 +3,130 @@ import { computed, ref, onMounted } from 'vue';
 import { CH_CONFIG, fmtNum } from '@/data/dashboardMock';
 import ChannelIcon from '@/Components/ChannelIcon.vue';
 
-// data: [{ id, posts }] — uscite (post×canale) per canale negli ultimi 90 giorni.
+// Distribuzione per canale su tre metriche insieme, senza click: tre anelli
+// concentrici con i colori dei canali — interno pubblicazioni, medio
+// visualizzazioni, esterno commenti. Ogni anello è la quota dei canali su
+// quella metrica nel periodo; anello senza dati = solo traccia grigia.
+// data: [{ id, posts, views, comments, … }] da DashboardMetrics (views null = N/D).
 const props = defineProps({ data: { type: Array, required: true } });
 
-const R = 70, CX = 90, CY = 90;
-const C = 2 * Math.PI * R;
-const SEG_GAP = 2.5;
+const CX = 90, CY = 90, STROKE = 13, SEG_GAP = 2;
+const RINGS = [
+    { key: 'posts', label: 'Pubbl.', long: 'pubblicazioni', place: 'anello interno', r: 38 },
+    { key: 'views', label: 'Views', long: 'visualizzazioni', place: 'anello centrale', r: 56 },
+    { key: 'comments', label: 'Comm.', long: 'commenti', place: 'anello esterno', r: 74 },
+];
 
-const sorted = computed(() => props.data.filter((d) => d.posts > 0).sort((a, b) => b.posts - a.posts));
-const total = computed(() => sorted.value.reduce((s, d) => s + d.posts, 0));
+const val = (d, key) => d[key] ?? 0;
+const totals = computed(() => Object.fromEntries(RINGS.map((m) => [m.key, props.data.reduce((s, d) => s + val(d, m.key), 0)])));
+const pct = (d, key) => (totals.value[key] > 0 ? (val(d, key) / totals.value[key]) * 100 : null);
 
 const ready = ref(false);
 
-const arcs = computed(() => {
+const rings = computed(() => RINGS.map((m) => {
+    const C = 2 * Math.PI * m.r;
     let acc = 0;
-    return sorted.value.map((d) => {
-        const len = (d.posts / total.value) * C;
-        const visLen = Math.max(len - SEG_GAP, 0);
-        const arc = { id: d.id, color: CH_CONFIG[d.id].color, visLen, offset: -acc };
-        acc += len;
-        return arc;
-    });
-});
+    const arcs = props.data
+        .filter((d) => val(d, m.key) > 0)
+        .sort((a, b) => val(b, m.key) - val(a, m.key))
+        .map((d) => {
+            const len = (val(d, m.key) / totals.value[m.key]) * C;
+            const arc = {
+                id: d.id,
+                color: CH_CONFIG[d.id].color,
+                visLen: Math.max(len - SEG_GAP, 0.5),
+                offset: -acc,
+                title: `${CH_CONFIG[d.id].label} · ${m.long} ${val(d, m.key).toLocaleString('it-IT')} · ${pct(d, m.key).toFixed(1)}%`,
+            };
+            acc += len;
+            return arc;
+        });
+    return { ...m, C, arcs };
+}));
 
-const legend = computed(() => sorted.value.map((d) => ({
-    id: d.id,
-    label: CH_CONFIG[d.id].label,
-    color: CH_CONFIG[d.id].color,
-    pct: ((d.posts / total.value) * 100).toFixed(1),
-    posts: d.posts,
+// Legenda: canali con almeno un dato, ordinati per pubblicazioni.
+const rows = computed(() => props.data
+    .filter((d) => RINGS.some((m) => val(d, m.key) > 0))
+    .sort((a, b) => val(b, 'posts') - val(a, 'posts') || val(b, 'views') - val(a, 'views'))
+    .map((d) => ({
+        id: d.id,
+        label: CH_CONFIG[d.id].label,
+        color: CH_CONFIG[d.id].color,
+        cells: RINGS.map((m) => ({ key: m.key, pct: val(d, m.key) > 0 ? pct(d, m.key) : null })),
+    })));
+
+// Quota più alta di ogni colonna: evidenziata nel colore del canale.
+const leaderOf = computed(() => Object.fromEntries(RINGS.map((m) => {
+    const best = [...props.data].sort((a, b) => val(b, m.key) - val(a, m.key))[0];
+    return [m.key, best && val(best, m.key) > 0 ? best.id : null];
 })));
 
 onMounted(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) { ready.value = true; return; }
-    // Double rAF ensures the browser has painted the initial state before transitioning
     requestAnimationFrame(() => requestAnimationFrame(() => { ready.value = true; }));
 });
 </script>
 
 <template>
-    <div class="donut-layout">
+    <p v-if="!rows.length" class="muted" style="font-size: 13px; margin: 0">Nessuna pubblicazione nel periodo.</p>
+    <div v-else class="donut-layout">
         <div class="donut-svg-wrap">
-            <svg viewBox="0 0 180 180" class="donut-svg" aria-label="Distribuzione pubblicazioni per canale">
-                <circle :cx="CX" :cy="CY" :r="R" fill="none" stroke="var(--g100)" stroke-width="22" />
-                <circle
-                    v-for="(arc, i) in arcs"
-                    :key="arc.id"
-                    :cx="CX" :cy="CY" :r="R"
-                    fill="none"
-                    :stroke="arc.color"
-                    stroke-width="22"
-                    :stroke-dasharray="ready ? `${arc.visLen} ${C - arc.visLen}` : `0 ${C}`"
-                    :stroke-dashoffset="arc.offset"
-                    :transform="`rotate(-90 ${CX} ${CY})`"
-                    stroke-linecap="butt"
-                    :style="{ transition: `stroke-dasharray 620ms cubic-bezier(0.16, 1, 0.3, 1) ${i * 85}ms` }"
-                />
-                <text :x="CX" :y="CY - 8" text-anchor="middle" font-size="22" font-weight="700"
-                      fill="var(--ink)" font-family="Figtree, sans-serif">{{ fmtNum(total) }}</text>
-                <text :x="CX" :y="CY + 11" text-anchor="middle" font-size="10.5"
-                      fill="var(--g400)" font-family="Figtree, sans-serif">pubblicazioni</text>
+            <svg viewBox="0 0 180 180" class="donut-svg" role="img"
+                 aria-label="Distribuzione per canale: pubblicazioni (anello interno), visualizzazioni (centrale), commenti (esterno)">
+                <g v-for="(ring, ri) in rings" :key="ring.key">
+                    <circle :cx="CX" :cy="CY" :r="ring.r" fill="none" stroke="var(--g100)" :stroke-width="STROKE">
+                        <title>{{ ring.long }}: nessun dato nel periodo</title>
+                    </circle>
+                    <circle
+                        v-for="(arc, i) in ring.arcs"
+                        :key="arc.id"
+                        :cx="CX" :cy="CY" :r="ring.r"
+                        fill="none"
+                        :stroke="arc.color"
+                        :stroke-width="STROKE"
+                        :stroke-dasharray="ready ? `${arc.visLen} ${ring.C - arc.visLen}` : `0 ${ring.C}`"
+                        :stroke-dashoffset="arc.offset"
+                        :transform="`rotate(-90 ${CX} ${CY})`"
+                        stroke-linecap="butt"
+                        class="donut-arc"
+                        :style="{ transition: `stroke-dasharray 620ms cubic-bezier(0.16, 1, 0.3, 1) ${ri * 120 + i * 70}ms` }"
+                    >
+                        <title>{{ arc.title }}</title>
+                    </circle>
+                </g>
+                <text :x="CX" :y="CY + 2" text-anchor="middle" font-size="17" font-weight="700"
+                      fill="var(--ink)" font-family="Figtree, sans-serif">{{ fmtNum(totals.posts) }}</text>
+                <text :x="CX" :y="CY + 13" text-anchor="middle" font-size="8"
+                      fill="var(--g400)" font-family="Figtree, sans-serif">pubbl.</text>
             </svg>
         </div>
 
-        <div class="donut-legend">
-            <p v-if="!legend.length" class="muted" style="font-size: 13px; margin: 0">Nessuna pubblicazione negli ultimi 90 giorni.</p>
-            <div v-for="(d, i) in legend" :key="d.id" class="donut-row">
-                <div class="donut-row__head">
-                    <div class="donut-row__badge"
-                         :style="{ background: `color-mix(in srgb, ${d.color} 13%, var(--bg-surface))` }">
-                        <ChannelIcon :id="d.id" :size="15" :style="{ color: d.color }" />
-                    </div>
-                    <span class="donut-row__name">{{ d.label }}</span>
-                    <span class="donut-row__views">{{ d.posts.toLocaleString('it-IT') }}</span>
-                    <span class="donut-row__pct" :style="{ color: d.color }">{{ d.pct }}%</span>
-                </div>
-                <div class="donut-row__track">
-                    <div class="donut-row__fill"
-                         :style="{
-                             background: d.color,
-                             width: ready ? `${d.pct}%` : '0%',
-                             transition: `width 620ms cubic-bezier(0.16, 1, 0.3, 1) ${i * 85 + 160}ms`,
-                         }" />
-                </div>
-            </div>
-        </div>
+        <table class="donut-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th v-for="m in RINGS" :key="m.key" :title="`${m.long} — ${m.place}`">
+                        <span class="donut-ring-key" :class="`donut-ring-key--${m.key}`" aria-hidden="true"></span>{{ m.label }}
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="row in rows" :key="row.id">
+                    <td><div class="donut-row__ch">
+                        <span class="donut-row__badge" :style="{ background: `color-mix(in srgb, ${row.color} 13%, var(--bg-surface))` }">
+                            <ChannelIcon :id="row.id" :size="14" :style="{ color: row.color }" />
+                        </span>
+                        <span class="donut-row__name">{{ row.label }}</span>
+                    </div></td>
+                    <td v-for="c in row.cells" :key="c.key">
+                        <span v-if="c.pct === null" class="donut-empty">—</span>
+                        <span v-else :class="{ 'donut-lead': leaderOf[c.key] === row.id }"
+                              :style="leaderOf[c.key] === row.id ? { color: row.color } : null">{{ Math.round(c.pct) }}%</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
     </div>
 </template>
 
@@ -105,34 +143,69 @@ onMounted(() => {
 }
 
 .donut-svg {
-    width: 164px;
-    height: 164px;
+    width: 176px;
+    height: 176px;
     display: block;
 }
 
-.donut-legend {
+.donut-arc {
+    cursor: default;
+}
+
+.donut-table {
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 11px;
     min-width: 0;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
 }
 
-.donut-row {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
+.donut-table th {
+    font: 700 10.5px/1.3 var(--font-ui);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--g500);
+    text-align: right;
+    padding: 0 0 8px 10px;
+    white-space: nowrap;
 }
 
-.donut-row__head {
+.donut-table td {
+    font-size: 13px;
+    color: var(--g600);
+    text-align: right;
+    padding: 6px 0 6px 10px;
+    border-top: 1px solid var(--g100);
+    white-space: nowrap;
+}
+
+.donut-table td:first-child {
+    text-align: left;
+    padding-left: 0;
+}
+.donut-row__ch {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-width: 0;
 }
 
+/* Pallino che rimanda all'anello: pieno (interno) → solo bordo (esterno). */
+.donut-ring-key {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 9999px;
+    vertical-align: 0;
+    border: 2px solid var(--g400);
+}
+.donut-ring-key--posts { background: var(--g400); }
+.donut-ring-key--views { background: color-mix(in srgb, var(--g400) 45%, var(--bg-surface)); }
+.donut-ring-key--comments { background: transparent; }
+
 .donut-row__badge {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
     border-radius: 7px;
     display: flex;
     align-items: center;
@@ -141,42 +214,18 @@ onMounted(() => {
 }
 
 .donut-row__name {
-    font-size: 13px;
     font-weight: 500;
     color: var(--ink);
-    flex: 1;
-    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.donut-row__views {
-    font-size: 12px;
-    color: var(--g500);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.donut-row__pct {
-    font-size: 13px;
+.donut-lead {
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    min-width: 42px;
-    text-align: right;
-    white-space: nowrap;
 }
 
-.donut-row__track {
-    height: 4px;
-    background: var(--g100);
-    border-radius: 9999px;
-    overflow: hidden;
-}
-
-.donut-row__fill {
-    height: 100%;
-    border-radius: 9999px;
-    width: 0;
+.donut-empty {
+    color: var(--g300);
 }
 
 @media (max-width: 520px) {
@@ -186,10 +235,10 @@ onMounted(() => {
         gap: 16px;
     }
     .donut-svg {
-        width: 140px;
-        height: 140px;
+        width: 156px;
+        height: 156px;
     }
-    .donut-legend {
+    .donut-table {
         width: 100%;
     }
 }
