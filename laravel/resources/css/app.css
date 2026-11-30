@@ -720,8 +720,11 @@ a.notif-item:hover{ background: var(--g50); }
 .dash-card{ margin-bottom: 20px; }
 .card-clip{ overflow: hidden; }
 .card-col{ display: flex; flex-direction: column; }
+/* Card nelle griglie della dashboard: possono restringersi sotto la larghezza del contenuto
+   (tabelle scorrevoli dentro), altrimenti su mobile sbordano dallo schermo. */
+.dash-grid > .card{ min-width: 0; }
 .card-pad--flush{ padding-bottom: 0; }
-.donut-wrap{ flex: 1; display: flex; align-items: stretch; min-height: 0; }
+.donut-wrap{ flex: 1; display: flex; align-items: stretch; min-height: 0; min-width: 0; }
 
 /* Top channel spotlight — stili migrati in TopChannelCard.vue (scoped) */
 
