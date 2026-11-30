@@ -142,7 +142,7 @@ function setRange({ from, to }) {
 
         <div class="dash-grid">
             <div class="card card-pad card-col">
-                <WidgetHeader title="Distribuzione per canale" :sub="`Pubblicazioni, visualizzazioni e commenti per piattaforma · ${period}`" />
+                <WidgetHeader title="Distribuzione per canale" :sub="`Pubblicazioni, visualizzazioni, reazioni e commenti per piattaforma · ${period}`" />
                 <div class="donut-wrap">
                     <ChannelDonut :data="metrics.channels" />
                 </div>

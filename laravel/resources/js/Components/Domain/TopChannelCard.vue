@@ -5,14 +5,15 @@ import ChannelIcon from '@/Components/ChannelIcon.vue';
 import { CH_CONFIG } from '@/data/dashboardMock';
 
 // «Canali in evidenza»: per ogni metrica il canale che guida nel periodo, tutto
-// visibile senza click — più pubblicazioni, più visualizzazioni, più commenti —
+// visibile senza click — più pubblicazioni, visualizzazioni, reazioni, commenti —
 // con valore, quota sul totale e, sotto, il secondo canale per confronto.
-// data: [{ id, posts, views, comments, … }] da DashboardMetrics (views null = N/D).
+// data: [{ id, posts, views, reactions, comments, … }] da DashboardMetrics (null = N/D).
 const props = defineProps({ data: { type: Array, required: true } });
 
 const METRICS = [
     { key: 'posts', label: 'Più pubblicazioni', icon: 'calendar' },
     { key: 'views', label: 'Più visualizzazioni', icon: 'eye' },
+    { key: 'reactions', label: 'Più reazioni', icon: 'heart' },
     { key: 'comments', label: 'Più commenti', icon: 'chat' },
 ];
 
@@ -83,7 +84,7 @@ onMounted(() => {
 .lead {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 11px;
     flex: 1;
     padding-top: 2px;
 }
@@ -96,7 +97,7 @@ onMounted(() => {
 
 .lead__row + .lead__row {
     border-top: 1px solid var(--g100);
-    padding-top: 14px;
+    padding-top: 11px;
 }
 
 .lead__metric {

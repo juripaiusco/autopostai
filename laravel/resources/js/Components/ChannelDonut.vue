@@ -3,23 +3,27 @@ import { computed, ref, onMounted } from 'vue';
 import { CH_CONFIG, fmtNum } from '@/data/dashboardMock';
 import ChannelIcon from '@/Components/ChannelIcon.vue';
 
-// Distribuzione per canale su tre metriche insieme, senza click: tre anelli
-// concentrici con i colori dei canali — interno pubblicazioni, medio
-// visualizzazioni, esterno commenti. Ogni anello è la quota dei canali su
+// Distribuzione per canale su quattro metriche insieme, senza click: anelli
+// concentrici con i colori dei canali — dall'interno pubblicazioni,
+// visualizzazioni, reazioni, commenti. Ogni anello è la quota dei canali su
 // quella metrica nel periodo; anello senza dati = solo traccia grigia.
-// data: [{ id, posts, views, comments, … }] da DashboardMetrics (views null = N/D).
+// data: [{ id, posts, views, reactions, comments, … }] da DashboardMetrics (null = N/D).
 const props = defineProps({ data: { type: Array, required: true } });
 
-const CX = 90, CY = 90, STROKE = 13, SEG_GAP = 2;
+const CX = 90, CY = 90, STROKE = 11, SEG_GAP = 2;
 const RINGS = [
-    { key: 'posts', label: 'Pubbl.', long: 'pubblicazioni', place: 'anello interno', r: 38 },
-    { key: 'views', label: 'Views', long: 'visualizzazioni', place: 'anello centrale', r: 56 },
-    { key: 'comments', label: 'Comm.', long: 'commenti', place: 'anello esterno', r: 74 },
+    { key: 'posts', label: 'Pubbl.', long: 'pubblicazioni', place: '1° anello (interno)', r: 32 },
+    { key: 'views', label: 'Views', long: 'visualizzazioni', place: '2° anello', r: 46 },
+    { key: 'reactions', label: 'Reaz.', long: 'reazioni', place: '3° anello', r: 60 },
+    { key: 'comments', label: 'Comm.', long: 'commenti', place: '4° anello (esterno)', r: 74 },
 ];
 
 const val = (d, key) => d[key] ?? 0;
 const totals = computed(() => Object.fromEntries(RINGS.map((m) => [m.key, props.data.reduce((s, d) => s + val(d, m.key), 0)])));
 const pct = (d, key) => (totals.value[key] > 0 ? (val(d, key) / totals.value[key]) * 100 : null);
+
+// Quota piccola ma non nulla: «<1%» invece di un fuorviante «0%».
+const pctLabel = (p) => (p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`);
 
 const ready = ref(false);
 
@@ -73,7 +77,7 @@ onMounted(() => {
     <div v-else class="donut-layout">
         <div class="donut-svg-wrap">
             <svg viewBox="0 0 180 180" class="donut-svg" role="img"
-                 aria-label="Distribuzione per canale: pubblicazioni (anello interno), visualizzazioni (centrale), commenti (esterno)">
+                 aria-label="Distribuzione per canale: dall'interno pubblicazioni, visualizzazioni, reazioni, commenti">
                 <g v-for="(ring, ri) in rings" :key="ring.key">
                     <circle :cx="CX" :cy="CY" :r="ring.r" fill="none" stroke="var(--g100)" :stroke-width="STROKE">
                         <title>{{ ring.long }}: nessun dato nel periodo</title>
@@ -95,9 +99,9 @@ onMounted(() => {
                         <title>{{ arc.title }}</title>
                     </circle>
                 </g>
-                <text :x="CX" :y="CY + 2" text-anchor="middle" font-size="17" font-weight="700"
+                <text :x="CX" :y="CY + 2" text-anchor="middle" font-size="14" font-weight="700"
                       fill="var(--ink)" font-family="Figtree, sans-serif">{{ fmtNum(totals.posts) }}</text>
-                <text :x="CX" :y="CY + 13" text-anchor="middle" font-size="8"
+                <text :x="CX" :y="CY + 12" text-anchor="middle" font-size="7"
                       fill="var(--g400)" font-family="Figtree, sans-serif">pubbl.</text>
             </svg>
         </div>
@@ -122,7 +126,7 @@ onMounted(() => {
                     <td v-for="c in row.cells" :key="c.key">
                         <span v-if="c.pct === null" class="donut-empty">—</span>
                         <span v-else :class="{ 'donut-lead': leaderOf[c.key] === row.id }"
-                              :style="leaderOf[c.key] === row.id ? { color: row.color } : null">{{ Math.round(c.pct) }}%</span>
+                              :style="leaderOf[c.key] === row.id ? { color: row.color } : null">{{ pctLabel(c.pct) }}</span>
                     </td>
                 </tr>
             </tbody>
@@ -189,7 +193,7 @@ onMounted(() => {
     min-width: 0;
 }
 
-/* Pallino che rimanda all'anello: pieno (interno) → solo bordo (esterno). */
+/* Pallino che rimanda all'anello: pieno (interno) → sempre più chiaro → solo bordo (esterno). */
 .donut-ring-key {
     display: inline-block;
     width: 8px;
@@ -200,7 +204,8 @@ onMounted(() => {
     border: 2px solid var(--g400);
 }
 .donut-ring-key--posts { background: var(--g400); }
-.donut-ring-key--views { background: color-mix(in srgb, var(--g400) 45%, var(--bg-surface)); }
+.donut-ring-key--views { background: color-mix(in srgb, var(--g400) 60%, var(--bg-surface)); }
+.donut-ring-key--reactions { background: color-mix(in srgb, var(--g400) 25%, var(--bg-surface)); }
 .donut-ring-key--comments { background: transparent; }
 
 .donut-row__badge {
