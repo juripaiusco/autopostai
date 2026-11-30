@@ -5,6 +5,8 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+## [2.7.0] — 2026-11-30
+
 ### Novità
 - Le campagne newsletter inviate con Mailchimp e Brevo mostrano i loro risultati: email consegnate, aperte e click nella pagina del post e nella lista post, e in dashboard entrano nel confronto tra canali insieme agli iscritti della lista.
 
