@@ -58,7 +58,7 @@ const rows = computed(() => props.data
         id: d.id,
         label: CH_CONFIG[d.id].label,
         color: CH_CONFIG[d.id].color,
-        cells: RINGS.map((m) => ({ key: m.key, pct: val(d, m.key) > 0 ? pct(d, m.key) : null })),
+        cells: RINGS.map((m) => ({ key: m.key, value: val(d, m.key), pct: val(d, m.key) > 0 ? pct(d, m.key) : null })),
     })));
 
 // Quota più alta di ogni colonna: evidenziata nel colore del canale.
@@ -146,8 +146,12 @@ onMounted(() => {
                     </div></td>
                     <td v-for="c in row.cells" :key="c.key">
                         <span v-if="c.pct === null" class="donut-empty">—</span>
-                        <span v-else :class="{ 'donut-lead': leaderOf[c.key] === row.id }"
-                              :style="leaderOf[c.key] === row.id ? { color: row.color } : null">{{ pctLabel(c.pct) }}</span>
+                        <!-- Quota e, sotto, il numero esatto: si verifica a colpo d'occhio. -->
+                        <span v-else class="donut-cell">
+                            <span :class="{ 'donut-lead': leaderOf[c.key] === row.id }"
+                                  :style="leaderOf[c.key] === row.id ? { color: row.color } : null">{{ pctLabel(c.pct) }}</span>
+                            <span class="donut-abs">{{ c.value.toLocaleString('it-IT') }}</span>
+                        </span>
                     </td>
                 </tr>
             </tbody>
@@ -313,6 +317,19 @@ onMounted(() => {
 
 .donut-lead {
     font-weight: 700;
+}
+
+.donut-cell {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    line-height: 1.2;
+}
+
+.donut-abs {
+    font-size: 11px;
+    color: var(--g500);
 }
 
 .donut-empty {
