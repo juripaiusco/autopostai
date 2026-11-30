@@ -5,6 +5,8 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+## [2.6.1] — 2026-11-30
+
 ### Miglioramenti
 - In dashboard i riquadri sono riordinati: in alto post pubblicati, persone raggiunte e visualizzazioni; sotto commenti ricevuti, risposte AI e uscite sui canali.
 - Il grafico «Andamento comunicazione» mostra insieme pubblicazioni, visualizzazioni e commenti, senza dover scegliere cosa vedere.
