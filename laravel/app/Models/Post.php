@@ -144,6 +144,12 @@ class Post extends Model
         return $this->hasMany(EmailSend::class);
     }
 
+    /** Insights per canale (Facebook, Instagram, LinkedIn), scritte dal worker Python. */
+    public function insights(): HasMany
+    {
+        return $this->hasMany(PostInsight::class);
+    }
+
     /**
      * Ricalcola channels.newsletter.stats dai conteggi per stato in
      * email_sends (Step 8) — stessa struttura scritta anche da
