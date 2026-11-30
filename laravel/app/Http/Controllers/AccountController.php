@@ -266,6 +266,10 @@ class AccountController extends Controller
                 'connected'     => !empty($s?->wordpress_url) && !empty($s?->wordpress_username),
                 'categories'    => $s?->wordpress_options['categories'] ?? [],
                 'categoriesUrl' => route('wordpress.categories', $user),
+                // Statistiche articoli da Google Analytics 4 (worker insights_get):
+                // il cliente aggiunge il service account FaPer3 come Visualizzatore.
+                'ga4PropertyId' => $s->ga4_property_id ?? '',
+                'ga4ServiceAccount' => config('services.ga4.service_account_email'),
             ],
             'newsletter'    => [
                 'mailchimp'     => [
@@ -343,7 +347,9 @@ class AccountController extends Controller
             'newsletter.mailchimp.sender' => ['nullable', 'email', 'max:255'],
             'newsletter.brevo.senderName' => ['nullable', 'string', 'max:255'],
             'newsletter.brevo.sender' => ['nullable', 'email', 'max:255'],
+            'wordpress.ga4PropertyId' => ['nullable', 'regex:/^\s*(properties\/)?\d{5,20}\s*$/'],
         ], [
+            'wordpress.ga4PropertyId.regex' => 'L\'ID proprietà Google Analytics è il numero in Amministrazione → Dettagli proprietà (es. 386884164).',
             'openai.apiKey.unique' => 'Questa chiave OpenAI è già collegata a un altro account.',
             'meta.pageId.unique' => 'Questa pagina Meta è già collegata a un altro account.',
             'newsletter.mailchimp.sender.email' => 'L\'email mittente MailChimp non è valida.',
@@ -436,6 +442,7 @@ class AccountController extends Controller
                 'wordpress_url' => $wordpress['url'] ?? null,
                 'wordpress_username' => $wordpress['username'] ?? null,
                 'wordpress_cat_id' => $wordpress['categoryId'] ?? null,
+                'ga4_property_id' => self::ga4PropertyId($wordpress['ga4PropertyId'] ?? null),
 
                 'nl_mailchimp_datacenter' => $mailchimp['serverPrefix'] ?? null,
                 'nl_mailchimp_list_id' => $mailchimp['audienceId'] ?? null,
@@ -483,6 +490,17 @@ class AccountController extends Controller
      * "••••1234" per un segreto salvato, null se assente. Con $visible = 0
      * solo i pallini (password).
      */
+    /**
+     * ID proprietà GA4 normalizzato: solo le cifre ("properties/123" incollato
+     * dall'Admin API diventa "123"), null se vuoto.
+     */
+    private static function ga4PropertyId(?string $value): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $value);
+
+        return $digits === '' ? null : $digits;
+    }
+
     private static function secretHint(?string $value, int $visible = 4): ?string
     {
         if (empty($value)) {

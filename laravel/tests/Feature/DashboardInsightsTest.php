@@ -264,3 +264,26 @@ it('counts Mailchimp/Brevo campaigns from their report and list subscribers as f
     expect($rows[$campaign->id]['insights']['views'])->toBeNull()
         ->and($rows[$campaign->id]['insights']['newsletter'])->toBe(['views' => 480, 'reach' => 2718, 'clicks' => 19]);
 });
+
+it('counts WordPress article views and readers from Google Analytics', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+
+    $p = insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1', 'wordpress' => 4660]);
+    PostInsight::factory()->for($p)->create(['channel' => 'facebook', 'views' => 300, 'reach' => 200, 'reactions' => 5]);
+    PostInsight::factory()->for($p)->create(['channel' => 'wordpress', 'views' => 11, 'reach' => 6, 'reactions' => null]);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+    $wp = collect($m['channels'])->firstWhere('id', 'wordpress');
+
+    expect($m['stats']['views']['value'])->toBe(311)
+        ->and($m['stats']['reach']['value'])->toBe(206)
+        ->and($wp['views'])->toBe(11)
+        ->and($wp['reach'])->toBe(6)
+        ->and($wp['reactions'])->toBeNull()
+        ->and($wp['followers'])->toBeNull();
+
+    $summary = $p->fresh()->insightsSummary();
+    expect($summary['views'])->toBe(311)
+        ->and($summary['channels']['wordpress'])->toBe(['views' => 11, 'reach' => 6]);
+});

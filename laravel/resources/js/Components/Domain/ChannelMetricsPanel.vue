@@ -8,7 +8,8 @@ import { CH_CONFIG } from '@/data/dashboardMock';
 // views_per_post, followers, followers_delta }] da DashboardMetrics.
 // Newsletter (SMTP e campagne Mailchimp/Brevo) sugli stessi KPI: views = email
 // aperte, raggiunti = email consegnate, follower = iscritti della lista o
-// contatti attivi. WordPress: nessuna statistica.
+// contatti attivi. WordPress: pagine viste e lettori unici da Google Analytics 4,
+// niente reazioni né follower («—»).
 // null = dato non disponibile («—»).
 const props = defineProps({
     data: { type: Array, required: true },
@@ -25,11 +26,17 @@ const NL_HINT = {
     followers: 'Iscritti della lista Mailchimp/Brevo o, per la newsletter FaPer3, contatti attivi',
 };
 
+// WordPress: dati dell'articolo da Google Analytics 4.
+const WP_HINT = {
+    views: 'Pagine viste degli articoli (Google Analytics)',
+    reach: 'Lettori unici degli articoli, somma per articolo (Google Analytics)',
+};
+const HINTS = { newsletter: NL_HINT, wordpress: WP_HINT };
+
 const rows = computed(() => props.data.map((c) => ({
     ...c,
     cfg: CH_CONFIG[c.id],
-    noStats: c.id === 'wordpress',
-    hint: (key) => (c.id === 'newsletter' ? NL_HINT[key] ?? null : null),
+    hint: (key) => HINTS[c.id]?.[key] ?? null,
 })));
 </script>
 
@@ -46,8 +53,8 @@ const rows = computed(() => props.data.map((c) => ({
                     <tr>
                         <th>Canale</th>
                         <th>Post</th>
-                        <th title="Visualizzazioni (newsletter: email aperte)">Views</th>
-                        <th title="Persone raggiunte, somma per post (newsletter: email consegnate)">Raggiunti</th>
+                        <th title="Visualizzazioni (newsletter: email aperte; WordPress: pagine viste da Google Analytics)">Views</th>
+                        <th title="Persone raggiunte, somma per post (newsletter: email consegnate; WordPress: lettori unici)">Raggiunti</th>
                         <th>Views / post</th>
                         <th title="Reazioni / Mi piace">Reazioni</th>
                         <th title="Follower attuali e variazione nel periodo (newsletter: contatti attivi)">Follower</th>
@@ -69,33 +76,30 @@ const rows = computed(() => props.data.map((c) => ({
                             <span v-if="ch.posts > 0">{{ fmt(ch.posts) }}</span>
                             <span v-else class="cm-empty">—</span>
                         </td>
-                        <td v-if="ch.noStats" colspan="5" class="cm-na">statistiche non disponibili</td>
-                        <template v-else>
-                            <td :title="ch.hint('views')">
-                                <span v-if="ch.views !== null">{{ fmt(ch.views) }}</span>
-                                <span v-else class="cm-empty">—</span>
-                            </td>
-                            <td :title="ch.hint('reach')">
-                                <span v-if="ch.reach !== null">{{ fmt(ch.reach) }}</span>
-                                <span v-else class="cm-empty">—</span>
-                            </td>
-                            <td>
-                                <span v-if="ch.views_per_post !== null" class="cm-strong">{{ fmt(ch.views_per_post) }}</span>
-                                <span v-else class="cm-empty">—</span>
-                            </td>
-                            <td>
-                                <span v-if="ch.reactions !== null">{{ fmt(ch.reactions) }}</span>
-                                <span v-else class="cm-empty">—</span>
-                            </td>
-                            <td :title="ch.hint('followers')">
-                                <template v-if="ch.followers !== null">
-                                    {{ fmt(ch.followers) }}
-                                    <span class="cm-delta" :class="{ 'cm-delta--up': ch.followers_delta > 0 }"
-                                          title="Variazione nel periodo">{{ signed(ch.followers_delta) }}</span>
-                                </template>
-                                <span v-else class="cm-empty">—</span>
-                            </td>
-                        </template>
+                        <td :title="ch.hint('views')">
+                            <span v-if="ch.views !== null">{{ fmt(ch.views) }}</span>
+                            <span v-else class="cm-empty">—</span>
+                        </td>
+                        <td :title="ch.hint('reach')">
+                            <span v-if="ch.reach !== null">{{ fmt(ch.reach) }}</span>
+                            <span v-else class="cm-empty">—</span>
+                        </td>
+                        <td>
+                            <span v-if="ch.views_per_post !== null" class="cm-strong">{{ fmt(ch.views_per_post) }}</span>
+                            <span v-else class="cm-empty">—</span>
+                        </td>
+                        <td>
+                            <span v-if="ch.reactions !== null">{{ fmt(ch.reactions) }}</span>
+                            <span v-else class="cm-empty">—</span>
+                        </td>
+                        <td :title="ch.hint('followers')">
+                            <template v-if="ch.followers !== null">
+                                {{ fmt(ch.followers) }}
+                                <span class="cm-delta" :class="{ 'cm-delta--up': ch.followers_delta > 0 }"
+                                      title="Variazione nel periodo">{{ signed(ch.followers_delta) }}</span>
+                            </template>
+                            <span v-else class="cm-empty">—</span>
+                        </td>
                         <td>
                             <span v-if="ch.comments > 0">{{ fmt(ch.comments) }}</span>
                             <span v-else class="cm-empty">—</span>
@@ -193,11 +197,6 @@ const rows = computed(() => props.data.map((c) => ({
 }
 .cm-empty {
     color: var(--g300);
-}
-.cm-na {
-    text-align: center !important;
-    color: var(--g300) !important;
-    font-size: 12px !important;
 }
 .cm-delta {
     margin-left: 4px;

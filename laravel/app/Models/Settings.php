@@ -25,6 +25,7 @@ use Illuminate\Support\Str;
     'wordpress_username',
     'wordpress_password',
     'wordpress_cat_id',
+    'ga4_property_id',
     'wordpress_options',
     'nl_mailchimp_api',
     'nl_mailchimp_datacenter',

@@ -4,12 +4,22 @@ import FieldRow from '@/Components/UI/FieldRow.vue';
 import SecretField from '@/Components/UI/SecretField.vue';
 import ConnectionBadge from '@/Components/UI/ConnectionBadge.vue';
 import Icon from '@/Components/Icon.vue';
+import { ref } from 'vue';
 
-defineProps({
-    modelValue: { type: Object, required: true }, // { url, username, password(Hint|Clear), categoryId, connected, categories }
+const props = defineProps({
+    // { url, username, password(Hint|Clear), categoryId, connected, categories, ga4PropertyId, ga4ServiceAccount }
+    modelValue: { type: Object, required: true },
 });
 
 const emit = defineEmits(['update', 'fetch-categories']);
+
+// Email del service account FaPer3 da aggiungere in GA4 come Visualizzatore.
+const copied = ref(false);
+function copyServiceAccount() {
+    try { navigator.clipboard?.writeText(props.modelValue.ga4ServiceAccount || ''); } catch {}
+    copied.value = true;
+    setTimeout(() => { copied.value = false; }, 1400);
+}
 </script>
 
 <template>
@@ -49,6 +59,28 @@ const emit = defineEmits(['update', 'fetch-categories']);
                 <Icon name="link" :size="15" />
                 {{ modelValue.categories?.length ? 'Aggiorna categorie' : 'Carica categorie' }}
             </button>
+        </div>
+
+        <div class="acc-divider" style="margin-top:22px" />
+
+        <FieldRow id="acc-wp-ga4" label="Statistiche da Google Analytics 4"
+            help="Facoltativo. Con l'ID della proprietà GA4 del sito, FaPer3 mostra visualizzazioni e lettori di ogni articolo. Si contano solo le pagine degli articoli pubblicati, anche se la proprietà misura altri siti.">
+            <input id="acc-wp-ga4" class="control" type="text" inputmode="numeric" :value="modelValue.ga4PropertyId"
+                placeholder="ID proprietà, es. 386884164"
+                @input="emit('update', 'ga4PropertyId', $event.target.value)" />
+        </FieldRow>
+        <div v-if="modelValue.ga4ServiceAccount" class="acc-field">
+            <label class="acc-row-label" for="acc-wp-ga4-sa">Accesso da concedere in Google Analytics</label>
+            <span class="acc-row-help">
+                In GA4: Amministrazione → Gestione accessi proprietà → «+» → aggiungi questo indirizzo con ruolo
+                <strong>Visualizzatore</strong>. L'ID proprietà è in Amministrazione → Dettagli proprietà.
+            </span>
+            <div class="acc-secret">
+                <input id="acc-wp-ga4-sa" class="control" type="text" readonly :value="modelValue.ga4ServiceAccount" />
+                <button type="button" class="acc-iconbtn" title="Copia" aria-label="Copia indirizzo" @click="copyServiceAccount">
+                    <Icon :name="copied ? 'check' : 'copy'" :size="17" />
+                </button>
+            </div>
         </div>
     </div>
 </template>

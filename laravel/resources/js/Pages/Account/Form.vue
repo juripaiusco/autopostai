@@ -98,7 +98,7 @@ function buildForm(account) {
             openai:    { apiKey: '', connected: false },
             meta:      { pageId: '', connected: false },
             linkedin:  { clientId: '', clientSecret: '', pageId: '', connected: false },
-            wordpress: { url: '', username: '', password: '', categoryId: '', connected: false },
+            wordpress: { url: '', username: '', password: '', categoryId: '', ga4PropertyId: '', connected: false },
             newsletter: {
                 mailchimp: { apiKey: '', serverPrefix: '', audienceId: '', senderName: '', sender: '', connected: false },
                 brevo:     { apiKey: '', listId: '', senderName: '', sender: '', connected: false },
@@ -139,6 +139,7 @@ function syncServerState(acc) {
         connected: acc.wordpress.connected,
         categories: acc.wordpress.categories,
         categoriesUrl: acc.wordpress.categoriesUrl,
+        ga4ServiceAccount: acc.wordpress.ga4ServiceAccount,
     });
     Object.assign(form.newsletter.mailchimp, { connected: acc.newsletter.mailchimp.connected, lists: acc.newsletter.mailchimp.lists });
     Object.assign(form.newsletter.brevo,     { connected: acc.newsletter.brevo.connected,     lists: acc.newsletter.brevo.lists });

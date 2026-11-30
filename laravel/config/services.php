@@ -35,6 +35,12 @@ return [
         ],
     ],
 
+    // Google Analytics 4 (insights articoli WordPress): email del service account
+    // FaPer3 da mostrare nel form account; la chiave la usa solo il worker Python.
+    'ga4' => [
+        'service_account_email' => env('GA4_SERVICE_ACCOUNT_EMAIL'),
+    ],
+
     'python' => [
         'url' => env('PYTHON_SERVICE_URL', 'http://python:8000'),
     ],

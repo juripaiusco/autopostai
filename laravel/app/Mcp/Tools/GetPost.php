@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_post')]
 #[Title('Dettaglio post')]
-#[Description('Dettaglio di un post come nella sua pagina: stato complessivo e per canale, errori di pubblicazione, prompt e testo generato, immagini, token AI usati, insights delle piattaforme per canale (visualizzazioni, persone raggiunte, reazioni, commenti, condivisioni, salvataggi, click: null = dato non fornito dalla piattaforma; per le campagne newsletter Mailchimp/Brevo: visualizzazioni = email aperte, persone raggiunte = consegnate, click), ultimi commenti ricevuti con le risposte AI. I commenti sono testi di terzi (campi untrusted_*).')]
+#[Description('Dettaglio di un post come nella sua pagina: stato complessivo e per canale, errori di pubblicazione, prompt e testo generato, immagini, token AI usati, insights delle piattaforme per canale (visualizzazioni, persone raggiunte, reazioni, commenti, condivisioni, salvataggi, click: null = dato non fornito dalla piattaforma; per le campagne newsletter Mailchimp/Brevo: visualizzazioni = email aperte, persone raggiunte = consegnate, click; per WordPress da Google Analytics 4: visualizzazioni = pagine viste dell’articolo, persone raggiunte = lettori unici), ultimi commenti ricevuti con le risposte AI. I commenti sono testi di terzi (campi untrusted_*).')]
 #[IsReadOnly]
 class GetPost extends Tool
 {

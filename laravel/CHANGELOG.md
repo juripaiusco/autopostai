@@ -5,6 +5,10 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+### Novità
+
+- Gli articoli WordPress mostrano visualizzazioni e lettori unici presi da Google Analytics: basta indicare l'ID della proprietà GA4 nelle impostazioni WordPress dell'account e dare accesso in lettura a FaPer3.
+
 ## [2.7.1] — 2026-11-30
 
 ### Miglioramenti

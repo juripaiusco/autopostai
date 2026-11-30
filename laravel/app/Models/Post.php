@@ -178,6 +178,7 @@ class Post extends Model
             return null;
         }
 
+        // Social + WordPress (Google Analytics 4); la newsletter ha il suo blocco.
         $social = $this->insights->where('channel', '!=', 'newsletter');
         $sum = function (string $metric) use ($social): ?int {
             $values = $social->pluck($metric)->filter(fn ($v) => $v !== null);

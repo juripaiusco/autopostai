@@ -15,7 +15,8 @@ const props = defineProps({
     edit: { type: Object, default: null },
     // Solo canale newsletter: Post::newsletterProgress() (null se non uscita).
     newsletter: { type: Object, default: null },
-    // Solo social: post.insightsByChannel[canale] (worker insights_get) —
+    // Social, campagne newsletter e WordPress (Google Analytics 4):
+    // post.insightsByChannel[canale] (worker insights_get) —
     // { views, reach, reactions, comments, shares, saves, clicks, fetched_at },
     // null = non ancora letto. Un campo null = la piattaforma non lo fornisce.
     insights: { type: Object, default: null },
@@ -46,7 +47,8 @@ const fmt = (n) => (n === null || n === undefined ? null : n.toLocaleString('it-
 
 // Social: insights della piattaforma; commenti dalla piattaforma se letti,
 // altrimenti quelli raccolti dal monitoraggio. LinkedIn non dà i salvataggi
-// ma i click: al loro posto. WordPress: nessuna statistica, tutto N/D.
+// ma i click: al loro posto. WordPress: visualizzazioni e lettori unici
+// dell'articolo da Google Analytics 4 (se l'account ha la proprietà collegata).
 // Newsletter smtp_custom: numeri da channels.newsletter (stats + recipients).
 // Mailchimp/Brevo: report della campagna (consegnate, aperte, click) letto dal worker.
 const metrics = computed(() => {
@@ -76,6 +78,17 @@ const metrics = computed(() => {
             { lab: 'Rimbalzate', val: smtp ? fmt(nl.bounced) : null },
         ];
     }
+    if (props.channelId === 'wordpress') {
+        const i = props.insights ?? {};
+        return [
+            { lab: 'Views', val: fmt(i.views), title: 'Visualizzazioni della pagina (Google Analytics)' },
+            { lab: 'Lettori', val: fmt(i.reach), title: 'Utenti unici che hanno aperto l\'articolo (Google Analytics)' },
+            {
+                lab: 'Views / lettore',
+                val: i.views != null && i.reach > 0 ? (i.views / i.reach).toLocaleString('it-IT', { maximumFractionDigits: 1 }) : null,
+            },
+        ];
+    }
     const i = props.insights ?? {};
     return [
         { lab: 'Views', val: fmt(i.views) },
@@ -99,6 +112,11 @@ const foot = computed(() => {
     if (nl && !nl.campaign) {
         if (!nl.sending) return 'Invio completato';
         return nl.total !== null ? `Invio in corso · ${fmt(nl.sent)} di ${fmt(nl.total)}` : 'Invio in corso';
+    }
+    if (props.channelId === 'wordpress') {
+        return props.insights?.fetched_at
+            ? `Dati di Google Analytics aggiornati il ${formatDate(props.insights.fetched_at)}`
+            : 'Statistiche da Google Analytics: arrivano se la proprietà GA4 è collegata all\'account';
     }
     if (SOCIAL.includes(props.channelId) || nl?.campaign) {
         return props.insights?.fetched_at

@@ -33,10 +33,10 @@ const openRate = computed(() => (delivered.value ? Math.round((smtp.value.opened
 
 const plural = (n, one, many) => `${n.toLocaleString('it-IT')} ${n === 1 ? one : many}`;
 
-const CH_LABEL = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+const CH_LABEL = { facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn', wordpress: 'Sito' };
 const ins = computed(() => (props.insights?.views != null || props.insights?.reach != null ? props.insights : null));
 
-// Tooltip insights: totali sui social letti, poi visualizzazioni per canale.
+// Tooltip insights: totali di social e sito (WordPress/GA4) letti, poi visualizzazioni per canale.
 const insTitle = computed(() => {
     const i = ins.value;
     if (!i) return '';

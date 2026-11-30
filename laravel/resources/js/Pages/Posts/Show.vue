@@ -66,9 +66,10 @@ const channelErrors = computed(() => props.post.channelErrors ?? []);
 // - social: insights della piattaforma (post.insightsByChannel, worker insights_get);
 // - newsletter smtp_custom (pixel + email_sends) e campagne Mailchimp/Brevo
 //   (report del provider): views = email aperte, persone raggiunte = consegnate.
-// WordPress non ha dati. null = nessun canale ha il dato (N/D).
+// - WordPress: visualizzazioni e lettori unici da Google Analytics 4.
+// null = nessun canale ha il dato (N/D).
 // Persone raggiunte è una somma per canale: chi ha visto il post su due canali conta due volte.
-const SOCIAL = ['facebook', 'instagram', 'linkedin'];
+const SOCIAL = ['facebook', 'instagram', 'linkedin', 'wordpress'];
 const nlStats = computed(() => {
     const nl = props.post.newsletter;
     return nl && !nl.campaign ? nl : null;
@@ -99,11 +100,26 @@ const kpiComments = computed(() => props.post.channels
     .reduce((tot, c) => tot + (props.post.insightsByChannel?.[c]?.comments ?? props.post.commentsByChannel[c] ?? 0), 0));
 // Da dove vengono views/persone raggiunte: sotto il numero e nel tooltip.
 const kpiSource = computed(() => {
-    const social = socialInsights.value.some((i) => i.views !== null);
-    const nl = nlStats.value !== null || nlCampaign.value?.views != null;
-    if (social && nl) return { note: 'social + newsletter', title: 'Somma di social e newsletter (email aperte / consegnate).' };
-    if (nl) return { note: 'solo newsletter', title: 'Dalla newsletter: email aperte / consegnate.' };
-    return { note: 'dai social', title: 'Somma dei canali social: chi vede il post su più canali conta più volte.' };
+    const byCh = props.post.insightsByChannel ?? {};
+    const sources = [];
+    if (SOCIAL.some((c) => c !== 'wordpress' && props.post.channels.includes(c) && byCh[c]?.views != null)) {
+        sources.push({ note: 'social', title: 'social' });
+    }
+    if (props.post.channels.includes('wordpress') && byCh.wordpress?.views != null) {
+        sources.push({ note: 'sito', title: 'sito (Google Analytics: pagine viste / lettori unici)' });
+    }
+    if (nlStats.value !== null || nlCampaign.value?.views != null) {
+        sources.push({ note: 'newsletter', title: 'newsletter (email aperte / consegnate)' });
+    }
+    if (sources.length === 1 && sources[0].note === 'social') {
+        return { note: 'dai social', title: 'Somma dei canali social: chi vede il post su più canali conta più volte.' };
+    }
+    if (sources.length === 1) return { note: `solo ${sources[0].note}`, title: `Dal canale ${sources[0].title}.` };
+    if (!sources.length) return { note: 'dai social', title: 'Somma dei canali social: chi vede il post su più canali conta più volte.' };
+    return {
+        note: sources.map((s) => s.note).join(' + '),
+        title: `Somma di ${sources.map((s) => s.title).join(', ')}: chi vede il post su più canali conta più volte.`,
+    };
 });
 const retrying = ref(false);
 

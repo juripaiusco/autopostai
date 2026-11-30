@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list_posts')]
 #[Title('Elenco post')]
-#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, periodo di pubblicazione (from/to), ordinamento, paginazione. Per ogni post commenti, invio newsletter e insights dei social (visualizzazioni, persone raggiunte, reazioni, condivisioni; null = non ancora letti) e, in insights.newsletter, il report della campagna Mailchimp/Brevo (aperte, consegnate, click). Per il dettaglio di un post usa get_post.')]
+#[Description('Post visibili, come la Lista post: filtro (tutti, pubblicati, programmati, bozze), ricerca nel titolo, periodo di pubblicazione (from/to), ordinamento, paginazione. Per ogni post commenti, invio newsletter e insights dei social e degli articoli WordPress da Google Analytics 4 (visualizzazioni, persone raggiunte, reazioni, condivisioni; null = non ancora letti) e, in insights.newsletter, il report della campagna Mailchimp/Brevo (aperte, consegnate, click). Per il dettaglio di un post usa get_post.')]
 #[IsReadOnly]
 class ListPosts extends Tool
 {
