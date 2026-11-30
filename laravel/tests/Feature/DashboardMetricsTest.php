@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * Dashboard fase 1: metriche vere da dati interni (niente visualizzazioni).
+ * Dashboard: metriche da dati interni (gli insights delle piattaforme sono in DashboardInsightsTest).
  * Periodo di default: anno corrente (filtro ?from=&to=), variazione sul periodo precedente di pari durata.
  */
 class DashboardMetricsTest extends TestCase
@@ -63,7 +63,8 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(1, $m['stats']['replies']['value']);
 
         $facebook = collect($m['channels'])->firstWhere('id', 'facebook');
-        $this->assertSame(['id' => 'facebook', 'posts' => 1, 'comments' => 4, 'replies' => 1, 'opens' => null], $facebook);
+        $this->assertSame(['id' => 'facebook', 'posts' => 1, 'comments' => 4, 'replies' => 1, 'opens' => null,
+            'views' => null, 'reach' => null, 'views_per_post' => null, 'followers' => null, 'followers_delta' => null], $facebook);
         $this->assertSame(1, collect($m['channels'])->firstWhere('id', 'linkedin')['posts']);
     }
 
@@ -96,7 +97,7 @@ class DashboardMetricsTest extends TestCase
 
         $this->assertSame('month', $m['granularity']);
         $this->assertCount(12, $m['series']);
-        $this->assertSame(['label' => 'Nov', 'title' => 'Novembre 2026', 'posts' => 1, 'comments' => 0], $m['series'][10]);
+        $this->assertSame(['label' => 'Nov', 'title' => 'Novembre 2026', 'posts' => 1, 'comments' => 0, 'views' => 0], $m['series'][10]);
         $this->assertSame('Gen', $m['series'][0]['label']);
     }
 
@@ -109,7 +110,7 @@ class DashboardMetricsTest extends TestCase
         $daily = $this->metrics($user, ['from' => '2026-11-17', 'to' => '2026-11-26']);
         $this->assertSame('day', $daily['granularity']);
         $this->assertCount(10, $daily['series']);
-        $this->assertSame(['label' => '23 nov', 'title' => '23 nov 2026', 'posts' => 1, 'comments' => 0], $daily['series'][6]);
+        $this->assertSame(['label' => '23 nov', 'title' => '23 nov 2026', 'posts' => 1, 'comments' => 0, 'views' => 0], $daily['series'][6]);
 
         $weekly = $this->metrics($user, ['from' => '2026-10-01', 'to' => '2026-11-26']); // 57 giorni
         $this->assertSame('week', $weekly['granularity']);

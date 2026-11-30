@@ -4,17 +4,23 @@ namespace App\Services;
 
 use App\Models\Comment;
 use App\Models\EmailSend;
+use App\Models\FollowerSnapshot;
 use App\Models\Post;
+use App\Models\PostInsight;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Metriche della dashboard calcolate solo da dati interni (fase 1): post
- * pubblicati, uscite sui canali, commenti ricevuti, risposte AI, aperture
- * newsletter SMTP. Visualizzazioni e copertura arriveranno dagli insights
- * delle piattaforme (fase 2, sotto-piano F).
+ * Metriche della dashboard: dati interni (post pubblicati, uscite sui canali,
+ * commenti ricevuti, risposte AI, aperture newsletter SMTP) e insights delle
+ * piattaforme letti dal worker (fase 2, sotto-piano F): visualizzazioni e
+ * persone raggiunte per post, follower giornalieri per account.
+ *
+ * Gli insights sono valori lifetime del post e contano nel periodo della sua
+ * data di pubblicazione. "Persone raggiunte" è la somma per post: chi ha visto
+ * due post conta due volte (non sono utenti unici reali).
  *
  * Le aggregazioni per periodo/mese/settimana si fanno in PHP e non in SQL:
  * niente funzioni data specifiche di MariaDB (i test girano su SQLite) e i
@@ -98,6 +104,8 @@ class DashboardMetrics
             ->filter(fn ($c) => $c->reply_id && $c->reply_created_time)
             ->map(fn ($c) => ['channel' => $c->channel, 'at' => $c->reply_created_time]);
         $postsOut = $outputs->unique('post_id');
+        $insights = $this->insights($outputs);
+        $followers = $this->followers();
 
         $start = $this->start;
 
@@ -108,15 +116,20 @@ class DashboardMetrics
                 'outputs' => $this->stat($outputs),
                 'comments' => $this->stat($received),
                 'replies' => $this->stat($replies),
+                'views' => $this->stat($insights, 'views'),
+                'reach' => $this->stat($insights, 'reach'),
             ],
             'granularity' => $this->granularity(),
-            'series' => $this->series($postsOut, $received),
+            'series' => $this->series($postsOut, $received, $insights),
             'channels' => collect(array_keys(User::CHANNELS))->map(fn ($id) => [
                 'id' => $id,
                 'posts' => $this->between($outputs->where('channel', $id), $start)->count(),
                 'comments' => $this->between($received->where('channel', $id), $start)->count(),
                 'replies' => $this->between($replies->where('channel', $id), $start)->count(),
                 'opens' => $id === 'newsletter' ? $this->newsletterOpens($start) : null,
+                ...$this->channelInsights($this->between($insights->where('channel', $id), $start)),
+                'followers' => $followers[$id]['value'] ?? null,
+                'followers_delta' => $followers[$id]['delta'] ?? null,
             ])->all(),
         ];
     }
@@ -138,24 +151,123 @@ class DashboardMetrics
      * (null se è vuoto: una percentuale su zero non dice nulla) e andamento
      * del periodo diviso in 7 tratti uguali per il mini-grafico.
      */
-    private function stat(Collection $events): array
+    private function stat(Collection $events, ?string $field = null): array
     {
-        $current = $this->between($events, $this->start)->count();
-        $previous = $this->between($events, $this->start->copy()->subDays($this->days()), $this->start)->count();
+        $current = $this->total($this->between($events, $this->start), $field);
+        $previous = $this->total($this->between($events, $this->start->copy()->subDays($this->days()), $this->start), $field);
 
         $slice = ($this->end->getTimestamp() - $this->start->getTimestamp()) / self::SPARK_POINTS;
         $spark = [];
         for ($i = 0; $i < self::SPARK_POINTS; $i++) {
             $from = $this->start->copy()->addSeconds((int) round($slice * $i));
             $to = $this->start->copy()->addSeconds((int) round($slice * ($i + 1)));
-            $spark[] = $this->between($events, $from, $to)->count();
+            $spark[] = $this->total($this->between($events, $from, $to), $field) ?? 0;
         }
 
         return [
             'value' => $current,
-            'trend' => $previous > 0 ? (int) round(($current - $previous) / $previous * 100) : null,
+            'trend' => $previous > 0 && $current !== null ? (int) round(($current - $previous) / $previous * 100) : null,
             'spark' => $spark,
         ];
+    }
+
+    /**
+     * Senza $field: numero di eventi. Con $field: somma del campo sugli eventi
+     * che ce l'hanno, null se nessuno ce l'ha (dato non ancora letto ≠ 0).
+     */
+    private function total(Collection $events, ?string $field): ?int
+    {
+        if ($field === null) {
+            return $events->count();
+        }
+        $values = $events->pluck($field)->filter(fn ($v) => $v !== null);
+
+        return $values->isEmpty() ? null : (int) $values->sum();
+    }
+
+    /**
+     * Insights dei post usciti: un evento per post×canale letto dal worker,
+     * datato alla pubblicazione del post.
+     */
+    private function insights(Collection $outputs): Collection
+    {
+        $publishedAt = $outputs->mapWithKeys(fn ($o) => ["{$o['post_id']}:{$o['channel']}" => $o['at']]);
+        if ($publishedAt->isEmpty()) {
+            return collect();
+        }
+
+        return PostInsight::query()
+            ->whereIn('post_id', $outputs->pluck('post_id')->unique()->values())
+            ->get(['post_id', 'channel', 'views', 'reach'])
+            ->filter(fn (PostInsight $i) => $publishedAt->has("{$i->post_id}:{$i->channel}"))
+            ->map(fn (PostInsight $i) => [
+                'channel' => $i->channel,
+                'at' => $publishedAt["{$i->post_id}:{$i->channel}"],
+                'views' => $i->views,
+                'reach' => $i->reach,
+            ])
+            ->values();
+    }
+
+    /** views, reach, views/post (sui post con il dato) di un canale nel periodo; null = N/D. */
+    private function channelInsights(Collection $events): array
+    {
+        $views = $this->total($events, 'views');
+        $withViews = $events->whereNotNull('views')->count();
+
+        return [
+            'views' => $views,
+            'reach' => $this->total($events, 'reach'),
+            'views_per_post' => $views !== null && $withViews > 0 ? (int) round($views / $withViews) : null,
+        ];
+    }
+
+    /**
+     * Follower per canale, sommati sugli account visibili: valore = ultimo
+     * dato fino alla fine del periodo; delta = differenza con l'ultimo dato
+     * prima dell'inizio (o il primo del periodo, se prima non c'è nulla).
+     * Righe con followers null (letture fallite) ignorate.
+     */
+    private function followers(): array
+    {
+        $snapshots = FollowerSnapshot::query()
+            ->whereIn('user_id', $this->visibleUserIds())
+            ->whereNotNull('followers')
+            ->where('date', '<', $this->end->toDateString())
+            ->orderBy('date')
+            ->get(['user_id', 'channel', 'date', 'followers']);
+
+        $start = $this->start->toDateString();
+
+        return $snapshots->groupBy('channel')->map(function (Collection $rows) use ($start) {
+            $value = 0;
+            $delta = 0;
+            $current = false;
+            foreach ($rows->groupBy('user_id') as $userRows) {
+                $last = $userRows->last();
+                if ($last->date->toDateString() < $start) {
+                    continue; // nessun dato nel periodo per questo account
+                }
+                $current = true;
+                $before = $userRows->filter(fn ($r) => $r->date->toDateString() < $start)->last()
+                    ?? $userRows->first(fn ($r) => $r->date->toDateString() >= $start);
+                $value += $last->followers;
+                $delta += $last->followers - $before->followers;
+            }
+
+            return $current ? ['value' => $value, 'delta' => $delta] : null;
+        })->filter()->all();
+    }
+
+    /** Account visibili con le stesse regole di Post::scopeVisibleTo. */
+    private function visibleUserIds(): Builder|Collection
+    {
+        return match (true) {
+            $this->scopedUserId !== null => collect([$this->scopedUserId]),
+            $this->me->isAdmin() => User::query()->select('id'),
+            $this->me->isManager() => $this->me->children()->pluck('id'),
+            default => collect([$this->me->id]),
+        };
     }
 
     /** day (≤ 31 giorni) · week (≤ 120) · month. */
@@ -172,9 +284,9 @@ class DashboardMetrics
      * Serie «Andamento comunicazione» sul periodo scelto: un punto per giorno,
      * per blocco di 7 giorni dall'inizio periodo (ultimo anche parziale) o per
      * mese di calendario tagliato ai bordi del periodo.
-     * Ogni punto: label (asse), title (tooltip), posts, comments.
+     * Ogni punto: label (asse), title (tooltip), posts, comments, views.
      */
-    private function series(Collection $posts, Collection $comments): array
+    private function series(Collection $posts, Collection $comments, Collection $insights): array
     {
         $granularity = $this->granularity();
         $multiYear = $this->start->year !== $this->end->copy()->subDay()->year;
@@ -204,6 +316,7 @@ class DashboardMetrics
                 'title' => $title,
                 'posts' => $this->between($posts, $from, $to)->count(),
                 'comments' => $this->between($comments, $from, $to)->count(),
+                'views' => $this->total($this->between($insights, $from, $to), 'views') ?? 0,
             ];
             $cursor = $next;
         }

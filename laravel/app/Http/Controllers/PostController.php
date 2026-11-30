@@ -193,6 +193,7 @@ class PostController extends Controller
             'tokens',
             'comments' => fn ($q) => $q->orderByDesc('message_created_time'),
             'comments.token',
+            'insights',
         ]);
 
         $commentsByChannel = $post->comments->countBy('channel');
@@ -251,6 +252,8 @@ class PostController extends Controller
                 'commentsEnabled' => $post->comments_enabled === '1',
                 'autoReplyEnabled' => $post->auto_reply_enabled === '1',
                 'commentsByChannel' => $commentsByChannel,
+                // Insights delle piattaforme (worker insights_get): canale => metriche, null = N/D.
+                'insightsByChannel' => (object) $post->insightsByChannel(),
                 'commentsTotal' => $post->comments->count(),
                 'imgUrl' => $images[0]['url'] ?? null,
                 'images' => $images,

@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_dashboard_metrics')]
 #[Title('KPI dashboard')]
-#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI nel periodo scelto (from/to, default anno corrente) con trend sul periodo precedente di pari durata e andamento in 7 tratti, serie pubblicazioni/commenti sul periodo (series, granularity day/week/month in base alla durata), ripartizione per canale (aperture newsletter incluse).')]
+#[Description('Gli stessi indicatori della dashboard: post pubblicati, uscite sui canali, commenti e risposte AI, visualizzazioni e persone raggiunte (insights delle piattaforme, null = non ancora lette; persone raggiunte = somma per post, non utenti unici) nel periodo scelto (from/to, default anno corrente) con trend sul periodo precedente di pari durata e andamento in 7 tratti, serie pubblicazioni/commenti/visualizzazioni sul periodo (series, granularity day/week/month in base alla durata), ripartizione per canale (aperture newsletter, visualizzazioni, views per post, follower attuali e variazione nel periodo).')]
 #[IsReadOnly]
 class GetDashboardMetrics extends Tool
 {

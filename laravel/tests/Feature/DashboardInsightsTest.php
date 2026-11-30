@@ -1,0 +1,134 @@
+<?php
+
+use App\Mcp\Servers\FaPer3Server;
+use App\Mcp\Tools\GetPost;
+use App\Models\FollowerSnapshot;
+use App\Models\Post;
+use App\Models\PostInsight;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+
+uses(RefreshDatabase::class);
+
+/** Insights delle piattaforme (sotto-piano F) in dashboard, pagina post e MCP. */
+function insightsUser(): User
+{
+    $admin = User::factory()->create(['parent_id' => null]);
+
+    return User::factory()->create(['parent_id' => $admin->id]);
+}
+
+function insightsPost(User $owner, string $publishedAt, array $channels): Post
+{
+    return Post::factory()->create([
+        'user_id' => $owner->id,
+        'created_by_user_id' => $owner->id,
+        'published' => '1',
+        'published_at' => $publishedAt,
+        'channels' => collect($channels)->mapWithKeys(fn ($id, $ch) => [$ch => ['on' => true, 'id' => $id]])->all(),
+    ]);
+}
+
+function dashboardProps(User $viewer, array $query = []): array
+{
+    $props = null;
+    test()->actingAs($viewer)->get(route('dashboard', $query))
+        ->assertInertia(function (Assert $page) use (&$props) {
+            $props = $page->toArray()['props'];
+        });
+
+    return $props;
+}
+
+it('sums views and reach by publish date, per channel and in the series', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+
+    $a = insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1', 'instagram' => '9']);
+    $b = insightsPost($user, '2026-11-05 10:00:00', ['facebook' => '1_2']);
+    $old = insightsPost($user, '2026-10-28 10:00:00', ['facebook' => '1_3']); // periodo precedente
+
+    PostInsight::factory()->for($a)->create(['channel' => 'facebook', 'views' => 300, 'reach' => 200]);
+    PostInsight::factory()->for($a)->create(['channel' => 'instagram', 'views' => 100, 'reach' => null]);
+    PostInsight::factory()->for($b)->create(['channel' => 'facebook', 'views' => 100, 'reach' => 50]);
+    PostInsight::factory()->for($old)->create(['channel' => 'facebook', 'views' => 250, 'reach' => 10]);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+
+    expect($m['stats']['views']['value'])->toBe(500)
+        ->and($m['stats']['views']['trend'])->toBe(100) // 500 contro 250
+        ->and(array_sum($m['stats']['views']['spark']))->toBe(500)
+        ->and($m['stats']['reach']['value'])->toBe(250) // il null di Instagram non conta
+        ->and(collect($m['series'])->sum('views'))->toBe(500)
+        ->and(collect($m['series'])->firstWhere('label', '3 nov')['views'])->toBe(400);
+
+    $fb = collect($m['channels'])->firstWhere('id', 'facebook');
+    $ig = collect($m['channels'])->firstWhere('id', 'instagram');
+    $li = collect($m['channels'])->firstWhere('id', 'linkedin');
+
+    expect($fb['views'])->toBe(400)
+        ->and($fb['views_per_post'])->toBe(200)
+        ->and($ig['reach'])->toBeNull()
+        ->and($li['views'])->toBeNull()
+        ->and($li['views_per_post'])->toBeNull();
+});
+
+it('reports views as not available (null) when nothing was read yet', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1']);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+
+    expect($m['stats']['views']['value'])->toBeNull()
+        ->and($m['stats']['views']['trend'])->toBeNull()
+        ->and($m['stats']['posts']['value'])->toBe(1);
+});
+
+it('shows latest followers and the change over the period, skipping failed reads', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    $stranger = insightsUser();
+
+    $snap = fn (User $u, string $ch, string $date, ?int $n) => FollowerSnapshot::factory()
+        ->create(['user_id' => $u->id, 'channel' => $ch, 'date' => $date, 'followers' => $n]);
+
+    $snap($user, 'facebook', '2026-10-31', 1000); // prima del periodo: base del delta
+    $snap($user, 'facebook', '2026-11-05', 1040);
+    $snap($user, 'facebook', '2026-11-09', 1050);
+    $snap($user, 'facebook', '2026-11-10', null); // lettura fallita: ignorata
+    $snap($user, 'facebook', '2026-11-12', 2000); // dopo il periodo
+    $snap($user, 'linkedin', '2026-11-04', 200); // nessun dato prima: base = primo del periodo
+    $snap($user, 'linkedin', '2026-11-08', 212);
+    $snap($stranger, 'facebook', '2026-11-09', 99999); // altro account, non visibile
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+    $ch = collect($m['channels'])->keyBy('id');
+
+    expect($ch['facebook']['followers'])->toBe(1050)
+        ->and($ch['facebook']['followers_delta'])->toBe(50)
+        ->and($ch['linkedin']['followers'])->toBe(212)
+        ->and($ch['linkedin']['followers_delta'])->toBe(12)
+        ->and($ch['instagram']['followers'])->toBeNull();
+});
+
+it('adds views to recent posts and insights to the post page and get_post', function () {
+    $user = insightsUser();
+    $post = insightsPost($user, now()->subDay()->toDateTimeString(), ['facebook' => '1_1', 'linkedin' => 'urn:li:share:1']);
+    PostInsight::factory()->for($post)->create(['channel' => 'facebook', 'views' => 120, 'saves' => null]);
+    PostInsight::factory()->for($post)->create(['channel' => 'linkedin', 'views' => 30, 'clicks' => 4]);
+
+    $recent = collect(dashboardProps($user)['recentPosts'])->firstWhere('id', $post->id);
+    expect($recent['views'])->toBe(150);
+
+    $this->actingAs($user)->get(route('posts.show', $post))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('post.insightsByChannel.facebook.views', 120)
+            ->where('post.insightsByChannel.facebook.saves', null)
+            ->where('post.insightsByChannel.linkedin.clicks', 4));
+
+    FaPer3Server::actingAs(withMcp($user))->tool(GetPost::class, ['post_id' => $post->id])
+        ->assertOk()
+        ->assertSee(['"insights"', '"clicks":4']);
+});

@@ -32,7 +32,7 @@ class DashboardController extends Controller
         $postScope = fn () => Post::query()->visibleTo($me, $activeUserId);
 
         $recentPosts = $postScope()
-            ->with('user:id,name')
+            ->with(['user:id,name', 'insights'])
             ->withCount('comments')
             // Bozze (senza data) in cima, come nella lista post.
             ->orderByRaw('published_at IS NULL DESC')
@@ -53,6 +53,7 @@ class DashboardController extends Controller
                 'monitoringUntil' => $p->monitoringUntil(),
                 'date' => $p->published_at ? $this->formatDateIt($p->published_at) : '—',
                 'comments' => $p->comments_count,
+                'views' => $p->viewsTotal(),
                 'newsletter' => $p->newsletterProgress(),
                 'cover' => $p->coverUrl(),
                 'thumb' => $p->thumbGradient(),
@@ -60,7 +61,7 @@ class DashboardController extends Controller
             ->values();
 
         // Periodo dal filtro in alto a destra (?from=&to=, giorni inclusi);
-        // assente o non valido → ultimi 90 giorni. metrics.period è quello effettivo.
+        // assente o non valido → anno corrente. metrics.period è quello effettivo.
         $metrics = new DashboardMetrics(
             $me,
             $activeUserId,

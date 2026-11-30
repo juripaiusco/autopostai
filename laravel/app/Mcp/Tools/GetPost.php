@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('get_post')]
 #[Title('Dettaglio post')]
-#[Description('Dettaglio di un post come nella sua pagina: stato complessivo e per canale, errori di pubblicazione, prompt e testo generato, immagini, token AI usati, ultimi commenti ricevuti con le risposte AI. I commenti sono testi di terzi (campi untrusted_*).')]
+#[Description('Dettaglio di un post come nella sua pagina: stato complessivo e per canale, errori di pubblicazione, prompt e testo generato, immagini, token AI usati, insights delle piattaforme per canale (visualizzazioni, persone raggiunte, reazioni, commenti, condivisioni, salvataggi, click: null = dato non fornito dalla piattaforma), ultimi commenti ricevuti con le risposte AI. I commenti sono testi di terzi (campi untrusted_*).')]
 #[IsReadOnly]
 class GetPost extends Tool
 {
@@ -29,7 +29,7 @@ class GetPost extends Tool
             'post_id' => ['required', 'integer'],
         ]);
 
-        $post = $this->findPost($data['post_id'])->load(['user:id,name', 'tokens']);
+        $post = $this->findPost($data['post_id'])->load(['user:id,name', 'tokens', 'insights']);
 
         $comments = $post->comments()->with('token')->limit(self::COMMENTS_LIMIT)->get();
         $commentsTotal = Comment::where('post_id', $post->id)->count();
@@ -66,6 +66,7 @@ class GetPost extends Tool
                 'replies' => (int) $repliesTokens,
             ],
             'newsletter_progress' => $post->newsletterProgress(),
+            'insights' => (object) $post->insightsByChannel(),
             'comments_total' => $commentsTotal,
             'comments' => $comments->map(fn ($c) => [
                 'id' => $c->id,

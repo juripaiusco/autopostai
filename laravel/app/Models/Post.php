@@ -151,6 +151,28 @@ class Post extends Model
     }
 
     /**
+     * Insights per canale per pagina post e MCP: canale => metriche del set
+     * comune (null = N/D) + fetched_at ISO. Solo i canali già letti dal worker.
+     */
+    public function insightsByChannel(): array
+    {
+        return $this->insights
+            ->mapWithKeys(fn (PostInsight $i) => [$i->channel => [
+                ...$i->only(PostInsight::METRICS),
+                'fetched_at' => $i->fetched_at?->toIso8601String(),
+            ]])
+            ->all();
+    }
+
+    /** Somma delle visualizzazioni sui canali letti; null se nessun canale ha il dato. */
+    public function viewsTotal(): ?int
+    {
+        $views = $this->insights->pluck('views')->filter(fn ($v) => $v !== null);
+
+        return $views->isEmpty() ? null : (int) $views->sum();
+    }
+
+    /**
      * Ricalcola channels.newsletter.stats dai conteggi per stato in
      * email_sends (Step 8) — stessa struttura scritta anche da
      * publisher/tasks/newsletter_send.py (Python), che possiede il resto del
