@@ -41,13 +41,18 @@ class DashboardMetrics
     private Carbon $start;
     private Carbon $end;
 
+    /** Canale del filtro dashboard (chiave di User::CHANNELS); null = tutti. */
+    private ?string $channel;
+
     /**
      * $from/$to: giorni Y-m-d del filtro dashboard (inclusi). Assenti o non
      * validi → anno corrente (1 gen – 31 dic); invertiti → scambiati.
+     * $channel: restringe tutte le metriche a un canale; non valido → tutti.
      */
-    public function __construct(private User $me, private ?int $scopedUserId = null, ?string $from = null, ?string $to = null)
+    public function __construct(private User $me, private ?int $scopedUserId = null, ?string $from = null, ?string $to = null, ?string $channel = null)
     {
         $this->now = now();
+        $this->channel = self::validChannel($channel);
 
         $from = Post::validDay($from);
         $to = Post::validDay($to);
@@ -61,6 +66,12 @@ class DashboardMetrics
 
         $this->start = Carbon::parse($from)->startOfDay();
         $this->end = Carbon::parse($to)->addDay()->startOfDay();
+    }
+
+    /** Chiave di User::CHANNELS o null (tutti). */
+    public static function validChannel(?string $channel): ?string
+    {
+        return $channel !== null && array_key_exists($channel, User::CHANNELS) ? $channel : null;
     }
 
     /** Periodo effettivo, per UI e MCP. */
@@ -92,11 +103,13 @@ class DashboardMetrics
             ->flatMap(fn (Post $p) => collect($p->channels ?? [])
                 ->filter(fn ($c) => is_array($c) && !empty($c['on']) && !empty($c['id']))
                 ->keys()
-                ->map(fn ($channel) => ['post_id' => $p->id, 'channel' => $channel, 'at' => $p->published_at]));
+                ->map(fn ($channel) => ['post_id' => $p->id, 'channel' => $channel, 'at' => $p->published_at]))
+            ->when($this->channel, fn ($c) => $c->where('channel', $this->channel));
 
         $comments = Comment::query()
             ->whereIn('post_id', $this->posts()->select('id'))
             ->where(fn ($q) => $q->where('message_created_time', '>=', $from)->orWhere('reply_created_time', '>=', $from))
+            ->when($this->channel, fn ($q) => $q->where('channel', $this->channel))
             ->get(['channel', 'message_created_time', 'reply_id', 'reply_created_time']);
 
         $received = $comments
@@ -108,13 +121,16 @@ class DashboardMetrics
         $postsOut = $outputs->unique('post_id');
         // Insights dei social + newsletter SMTP mappata sugli stessi KPI, così i
         // canali si confrontano tra loro (totali, serie, per canale).
-        $insights = $this->insights($outputs)->concat($this->newsletterEvents($postRows))->values();
+        $insights = $this->insights($outputs)->concat($this->newsletterEvents($postRows))
+            ->when($this->channel, fn ($c) => $c->where('channel', $this->channel))
+            ->values();
         $followers = $this->followers();
 
         $start = $this->start;
 
         return [
             'period' => $this->period(),
+            'channel' => $this->channel,
             'stats' => [
                 'posts' => $this->stat($postsOut),
                 'outputs' => $this->stat($outputs),
@@ -129,14 +145,8 @@ class DashboardMetrics
             ],
             'granularity' => $this->granularity(),
             'series' => $this->series($postsOut, $received, $insights),
-            // Stessa serie per singolo canale (filtro del grafico «Andamento»):
-            // posts = uscite su quel canale. Pochi punti per canale, si manda tutto.
-            'series_by_channel' => collect(array_keys(User::CHANNELS))->mapWithKeys(fn ($id) => [$id => $this->series(
-                $outputs->where('channel', $id),
-                $received->where('channel', $id),
-                $insights->where('channel', $id),
-            )])->all(),
-            'channels' => collect(array_keys(User::CHANNELS))->map(fn ($id) => [
+            // Con il filtro canale la ripartizione si riduce a quel canale.
+            'channels' => collect($this->channel ? [$this->channel] : array_keys(User::CHANNELS))->map(fn ($id) => [
                 'id' => $id,
                 'posts' => $this->between($outputs->where('channel', $id), $start)->count(),
                 'comments' => $this->between($received->where('channel', $id), $start)->count(),
@@ -303,7 +313,9 @@ class DashboardMetrics
         return $byChannel->put('newsletter', $parts ? [
             'value' => array_sum(array_column($parts, 'value')),
             'delta' => array_sum(array_column($parts, 'delta')),
-        ] : null)->filter()->all();
+        ] : null)->filter()
+            ->when($this->channel, fn ($c) => $c->only([$this->channel]))
+            ->all();
     }
 
     /**

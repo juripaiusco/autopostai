@@ -143,6 +143,12 @@ it('get_dashboard_metrics returns the dashboard figures', function () {
 
     FaPer3Server::actingAs(withMcp($alice))->tool(GetDashboardMetrics::class, ['from' => '2026-11-01', 'to' => '2026-11-30'])
         ->assertOk()->assertSee('"from":"2026-11-01","to":"2026-11-30","days":30');
+
+    FaPer3Server::actingAs(withMcp($alice))->tool(GetDashboardMetrics::class, ['channel' => 'instagram'])
+        ->assertOk()->assertSee('"channel":"instagram"');
+
+    FaPer3Server::actingAs(withMcp($alice))->tool(GetDashboardMetrics::class, ['channel' => 'myspace'])
+        ->assertHasErrors();
 });
 
 it('get_calendar lists the scheduled posts of the month', function () {

@@ -29,9 +29,13 @@ class DashboardController extends Controller
         $me = $request->user();
         $activeUserId = $me->resolveScopedUser($request->session()->get('scoped_user_id'))['id'] ?? null;
 
+        // Filtro canale in alto (?channel=): restringe metriche e ultimi post.
+        $channel = DashboardMetrics::validChannel($request->string('channel')->toString() ?: null);
+
         $postScope = fn () => Post::query()->visibleTo($me, $activeUserId);
 
         $recentPosts = $postScope()
+            ->when($channel, fn ($q) => $q->where("channels->{$channel}->on", true))
             ->with(['user:id,name', 'insights'])
             ->withCount('comments')
             // Bozze (senza data) in cima, come nella lista post.
@@ -67,6 +71,7 @@ class DashboardController extends Controller
             $activeUserId,
             $request->string('from')->toString() ?: null,
             $request->string('to')->toString() ?: null,
+            $channel,
         );
 
         return Inertia::render('Dashboard', [

@@ -5,6 +5,9 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+### Miglioramenti
+- In dashboard il filtro per canale è in alto accanto al periodo, con lo stesso aspetto, e vale per tutta la pagina: riquadri, andamento e ultimi post mostrano solo il canale scelto.
+
 ## [2.7.0] — 2026-11-30
 
 ### Novità

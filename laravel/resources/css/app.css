@@ -695,7 +695,7 @@ a.notif-item:hover{ background: var(--g50); }
 
 /* ---------- Dashboard widgets ---------- */
 .dash-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
-/* Area filtri in alto a destra (periodo; in futuro altri filtri sull'andamento). */
+/* Area filtri in alto a destra: canale e periodo, valgono per tutta la dashboard. */
 .dash-filters{ position: relative; z-index: 30; display: flex; align-items: center; gap: 10px; margin-left: auto; align-self: flex-end; animation: fadeUp 320ms var(--ease-out-quart) 140ms both; }
 .stat-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
 .stat{ padding: 18px 20px; animation: fadeUp 280ms var(--ease-out-quart) calc(var(--i, 0) * 60ms) both; }
@@ -707,8 +707,6 @@ a.notif-item:hover{ background: var(--g50); }
 .stat-sub{ display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .dash-grid{ display: grid; grid-template-columns: 3fr 2fr; gap: 20px; margin-bottom: 20px; }
 .widget-head{ display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; gap: 10px; }
-/* Dashboard: scelta del canale del grafico «Andamento» nell'header del widget. */
-.dash-chart-channel{ width: 200px; flex-shrink: 0; }
 .widget-title{ font-size: 16px; font-weight: 700; color: var(--ink); }
 .widget-sub{ font-size: 12.5px; margin-top: 2px; }
 
@@ -812,12 +810,9 @@ a.notif-item:hover{ background: var(--g50); }
     .dash-grid{ grid-template-columns: 1fr !important; }
     .dash-head{ flex-direction: column; align-items: flex-start; gap: 10px; }
     .dash-head h1{ font-size: 28px !important; }
-    /* Scelta canale del grafico: sotto il titolo, a tutta larghezza. */
-    .dash-card .widget-head{ flex-wrap: wrap; }
-    .dash-chart-channel{ width: 100%; }
-    .dash-filters{ width: 100%; margin-left: 0; align-self: stretch; }
-    .dash-filters .date-range{ width: 100%; }
-    .dash-filters .date-range__trigger{ flex: 1; }
+    .dash-filters{ width: 100%; margin-left: 0; align-self: stretch; flex-wrap: wrap; }
+    .dash-filters .date-range, .dash-filters .channel-picker{ flex: 1; min-width: 0; }
+    .dash-filters .date-range__trigger, .dash-filters .channel-picker__trigger{ flex: 1; }
     .app.has-sidebar .container{ padding: 20px 14px 24px !important; }
 
     .stat{ padding: 12px 14px; }

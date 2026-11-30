@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Icon.vue';
@@ -11,7 +11,7 @@ import WidgetHeader from '@/Components/Layout/WidgetHeader.vue';
 import TopChannelCard from '@/Components/Domain/TopChannelCard.vue';
 import ChannelMetricsPanel from '@/Components/Domain/ChannelMetricsPanel.vue';
 import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
-import ComboboxSelect from '@/Components/UI/ComboboxSelect.vue';
+import ChannelPicker from '@/Components/UI/ChannelPicker.vue';
 import { CH_CONFIG } from '@/data/dashboardMock';
 import { rangeLabel } from '@/lib/dateRange';
 
@@ -35,7 +35,7 @@ const isManager = computed(() => usePage().props.isManager);
 const activeUser = computed(() => usePage().props.activeUser);
 
 const s = computed(() => props.metrics.stats);
-// Area filtri in alto a destra: per ora solo il periodo. Preset adatti a un
+// Area filtri in alto a destra: periodo e canale. Preset adatti a un
 // andamento (niente "oggi"/futuro), sempre valorizzato (non azzerabile).
 const PERIOD_PRESETS = ['last7', 'last30', 'last90', 'month', 'prevMonth', 'year'];
 const GRANULARITY = { day: 'per giorno', week: 'per settimana', month: 'per mese' };
@@ -44,19 +44,11 @@ const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to))
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
 const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
 
-// «Andamento comunicazione»: tutti i canali o uno solo. Le serie per canale
-// arrivano già nella pagina (metrics.series_by_channel): cambio istantaneo.
-const chartChannel = ref('all');
-const CHART_CHANNELS = [
-    { id: 'all', name: 'Tutti i canali' },
-    ...Object.keys(props.metrics.series_by_channel ?? {}).map((id) => ({ id, name: CH_CONFIG[id]?.label ?? id })),
-];
-const chartSeries = computed(() => (chartChannel.value === 'all'
-    ? props.metrics.series
-    : props.metrics.series_by_channel?.[chartChannel.value] ?? props.metrics.series));
-const chartChannelLabel = computed(() => CHART_CHANNELS.find((c) => c.id === chartChannel.value)?.name ?? 'Tutti i canali');
-// La X del combobox svuota il valore: si torna a «Tutti i canali».
-const setChartChannel = (id) => { chartChannel.value = id ?? 'all'; };
+// Filtro canale (?channel=): restringe tutta la dashboard lato server; con un
+// solo canale le sezioni di confronto tra canali si nascondono.
+const CHANNEL_OPTIONS = Object.entries(CH_CONFIG).map(([id, c]) => ({ id, label: c.label, color: c.color }));
+const channel = computed(() => props.metrics.channel ?? null);
+const channelLabel = computed(() => CH_CONFIG[channel.value]?.label ?? 'Tutti i canali');
 
 // Follower: istantanea, niente trend % — al suo posto la variazione nel periodo.
 const followersSub = computed(() => {
@@ -66,9 +58,13 @@ const followersSub = computed(() => {
     return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toLocaleString('it-IT')} nel periodo · social + newsletter`;
 });
 
-function setRange({ from, to }) {
-    router.get(route('dashboard'), { from, to }, { preserveState: true, preserveScroll: true, replace: true });
+function applyFilters({ from = range.value.from, to = range.value.to, channel: ch = channel.value } = {}) {
+    const query = { from, to, ...(ch ? { channel: ch } : {}) };
+    router.get(route('dashboard'), query, { preserveState: true, preserveScroll: true, replace: true });
 }
+
+const setRange = ({ from, to }) => applyFilters({ from, to });
+const setChannel = (id) => applyFilters({ channel: id });
 
 </script>
 
@@ -88,16 +84,17 @@ function setRange({ from, to }) {
                             {{ activeUser.role === 'manager' ? 'Manager' : 'Admin' }}
                         </span>
                     </h1>
-                    <p class="muted" style="margin: 6px 0 0">Dati utente · {{ activeUser.email }} · {{ period }}</p>
+                    <p class="muted" style="margin: 6px 0 0">Dati utente · {{ activeUser.email }}<template v-if="channel"> · {{ channelLabel }}</template> · {{ period }}</p>
                 </div>
             </div>
             <div v-else>
                 <h1>Ciao, {{ userName.split(' ')[0] }} 👋</h1>
-                <p class="muted">{{ isAdmin ? 'Riepilogo di tutti gli utenti' : isManager ? 'Riepilogo dei tuoi utenti' : 'Riepilogo' }} · {{ period }} · aggiornato adesso</p>
+                <p class="muted">{{ isAdmin ? 'Riepilogo di tutti gli utenti' : isManager ? 'Riepilogo dei tuoi utenti' : 'Riepilogo' }}<template v-if="channel"> · {{ channelLabel }}</template> · {{ period }} · aggiornato adesso</p>
             </div>
 
-            <!-- Area filtri dell'andamento: qui andranno anche i filtri futuri. -->
+            <!-- Area filtri della dashboard: canale e periodo. -->
             <div class="dash-filters" aria-label="Filtri dashboard">
+                <ChannelPicker :model-value="channel" :options="CHANNEL_OPTIONS" @update:model-value="setChannel" />
                 <DateRangePicker :model-value="range" variant="card" :clearable="false" :future="false"
                     :presets="PERIOD_PRESETS" @update:model-value="setRange" />
             </div>
@@ -128,19 +125,11 @@ function setRange({ from, to }) {
 
         <div class="card card-pad dash-card">
             <WidgetHeader title="Andamento comunicazione"
-                :sub="`${chartChannelLabel} · ${GRANULARITY[metrics.granularity]} · ${period}`">
-                <template #action>
-                    <div class="dash-chart-channel">
-                        <ComboboxSelect id="dash-chart-channel" :model-value="chartChannel" :options="CHART_CHANNELS"
-                            :option-label="(o) => o?.name ?? ''" :filter-keys="['name']"
-                            placeholder="Canale…" empty-text="Nessun canale" @update:model-value="setChartChannel" />
-                    </div>
-                </template>
-            </WidgetHeader>
-            <DualAxisChart :data="chartSeries" />
+                :sub="`${channelLabel} · ${GRANULARITY[metrics.granularity]} · ${period}`" />
+            <DualAxisChart :data="metrics.series" />
         </div>
 
-        <div class="dash-grid">
+        <div v-if="!channel" class="dash-grid">
             <div class="card card-pad card-col">
                 <WidgetHeader title="Distribuzione per canale" :sub="`Pubblicazioni, visualizzazioni, reazioni e commenti per piattaforma · ${period}`" />
                 <div class="donut-wrap">
@@ -153,7 +142,7 @@ function setRange({ from, to }) {
             </div>
         </div>
 
-        <ChannelMetricsPanel :data="metrics.channels" :period="period" />
+        <ChannelMetricsPanel v-if="!channel" :data="metrics.channels" :period="period" />
 
         <div class="card card-clip">
             <div class="card-pad card-pad--flush">

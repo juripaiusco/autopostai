@@ -3,6 +3,7 @@
 use App\Mcp\Servers\FaPer3Server;
 use App\Mcp\Tools\GetPost;
 use App\Mcp\Tools\ListPosts;
+use App\Models\Comment;
 use App\Models\FollowerSnapshot;
 use App\Models\Post;
 use App\Models\PostInsight;
@@ -177,23 +178,41 @@ it('sums reactions in stats, series and per channel, null when no platform gives
         ->and($ch['newsletter']['reactions'])->toBeNull();
 });
 
-it('gives the chart series per channel with the same points as the overall series', function () {
+it('narrows the whole dashboard to the channel filter', function () {
     $this->travelTo('2026-11-26 12:00:00');
     $user = insightsUser();
     $a = insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1', 'instagram' => '9']);
+    $b = insightsPost($user, '2026-11-05 10:00:00', ['linkedin' => 'urn:li:share:1']);
     PostInsight::factory()->for($a)->create(['channel' => 'facebook', 'views' => 300, 'reactions' => 10]);
     PostInsight::factory()->for($a)->create(['channel' => 'instagram', 'views' => 100, 'reactions' => 5]);
+    Comment::factory()->create(['post_id' => $a->id, 'channel' => 'facebook', 'message_created_time' => '2026-11-04 10:00:00']);
+    Comment::factory()->create(['post_id' => $a->id, 'channel' => 'instagram', 'message_created_time' => '2026-11-04 11:00:00']);
+    FollowerSnapshot::factory()->create(['user_id' => $user->id, 'channel' => 'facebook', 'date' => '2026-11-09', 'followers' => 1000]);
+    FollowerSnapshot::factory()->create(['user_id' => $user->id, 'channel' => 'instagram', 'date' => '2026-11-09', 'followers' => 50]);
 
-    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
-    $fb = collect($m['series_by_channel']['facebook']);
+    $props = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10', 'channel' => 'facebook']);
+    $m = $props['metrics'];
 
-    expect(array_keys($m['series_by_channel']))->toBe(['facebook', 'instagram', 'linkedin', 'wordpress', 'newsletter'])
-        ->and($fb)->toHaveCount(count($m['series']))
-        ->and($fb->sum('views'))->toBe(300)
-        ->and($fb->sum('reactions'))->toBe(10)
-        ->and($fb->sum('posts'))->toBe(1)
-        ->and(collect($m['series_by_channel']['linkedin'])->sum('posts'))->toBe(0)
-        ->and(collect($m['series'])->sum('views'))->toBe(400);
+    expect($m['channel'])->toBe('facebook')
+        ->and($m['stats']['posts']['value'])->toBe(1)
+        ->and($m['stats']['outputs']['value'])->toBe(1)
+        ->and($m['stats']['views']['value'])->toBe(300)
+        ->and($m['stats']['reactions']['value'])->toBe(10)
+        ->and($m['stats']['comments']['value'])->toBe(1)
+        ->and($m['stats']['followers']['value'])->toBe(1000)
+        ->and(collect($m['series'])->sum('views'))->toBe(300)
+        ->and(collect($m['series'])->sum('posts'))->toBe(1)
+        ->and(collect($m['channels'])->pluck('id')->all())->toBe(['facebook'])
+        ->and($m)->not->toHaveKey('series_by_channel')
+        ->and(collect($props['recentPosts'])->pluck('id')->all())->toBe([$a->id]);
+
+    // Canale sconosciuto = tutti i canali.
+    $all = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10', 'channel' => 'myspace']);
+    expect($all['metrics']['channel'])->toBeNull()
+        ->and($all['metrics']['stats']['posts']['value'])->toBe(2)
+        ->and($all['metrics']['stats']['views']['value'])->toBe(400)
+        ->and($all['metrics']['channels'])->toHaveCount(5)
+        ->and($all['recentPosts'])->toHaveCount(2);
 });
 
 it('counts Mailchimp/Brevo campaigns from their report and list subscribers as followers', function () {
