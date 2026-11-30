@@ -15,5 +15,3 @@ __pycache__/
 *.pyc
 .docker_image_hash
 .docker_publisher_hash
-# Chiavi dei service account (es. Google Analytics 4): mai nel repo.
-/python/secrets/

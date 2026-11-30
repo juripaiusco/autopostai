@@ -81,8 +81,9 @@ MAILCHIMP_BASE_URL = _env("MAILCHIMP_BASE_URL", "https://[DATACENTER].api.mailch
 BREVO_BASE_URL = _env("BREVO_BASE_URL", "https://api.brevo.com/v3")
 # Google Analytics 4 (insights degli articoli WordPress): un solo service account
 # FaPer3, che ogni cliente aggiunge come Visualizzatore della propria proprieta'
-# (settings.ga4_property_id). Percorso del file JSON della chiave, fuori dal repo;
-# assente = gli articoli WordPress non si leggono.
+# (settings.ga4_property_id). Percorso del file JSON della chiave nel container:
+# laravel/storage/app/private/ga4-key.json -> /laravel-storage/app/private/ga4-key.json
+# (storage sopravvive al deploy, python/ no). Assente = articoli WordPress non letti.
 GA4_SERVICE_ACCOUNT_FILE = _env("GA4_SERVICE_ACCOUNT_FILE")
 GA4_DATA_API_URL = _env("GA4_DATA_API_URL", "https://analyticsdata.googleapis.com/v1beta")
 
