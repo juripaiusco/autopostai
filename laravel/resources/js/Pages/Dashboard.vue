@@ -42,6 +42,14 @@ const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to))
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
 const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
 
+// Follower: istantanea, niente trend % — al suo posto la variazione nel periodo.
+const followersSub = computed(() => {
+    const f = s.value.followers;
+    if (f.value === null) return 'in attesa dei dati dei social';
+    const d = f.delta ?? 0;
+    return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toLocaleString('it-IT')} nel periodo · social + newsletter`;
+});
+
 function setRange({ from, to }) {
     router.get(route('dashboard'), { from, to }, { preserveState: true, preserveScroll: true, replace: true });
 }
@@ -79,19 +87,27 @@ function setRange({ from, to }) {
             </div>
         </div>
 
-        <!-- Riga 1: risultati (post, persone raggiunte, visualizzazioni); riga 2: interazioni e uscite. -->
+        <!-- Riga 1: risultati (post, persone raggiunte, visualizzazioni, reazioni);
+             riga 2: interazioni, uscite e audience (follower). -->
         <div class="stat-grid">
             <DashStatWidget :index="0" icon="calendar" label="Post pubblicati" :value="s.posts.value" sub="vs periodo precedente" :trend="s.posts.trend" color="var(--g500)" :spark-data="s.posts.spark" />
             <DashStatWidget :index="1" icon="users" label="Persone raggiunte" :value="s.reach.value"
                 :sub="s.reach.value === null ? 'in attesa dei dati dei social' : 'somma per post'"
                 :trend="s.reach.trend" color="var(--success)" :spark-data="s.reach.spark"
-                title="Somma delle persone raggiunte da ogni post: chi ha visto più post conta più volte" />
+                title="Somma delle persone raggiunte da ogni post (newsletter: email consegnate): chi ha visto più post conta più volte" />
             <DashStatWidget :index="2" icon="eye" label="Visualizzazioni" :value="s.views.value"
-                :sub="s.views.value === null ? 'in attesa dei dati dei social' : 'Facebook, Instagram, LinkedIn'"
+                :sub="s.views.value === null ? 'in attesa dei dati dei social' : 'social + email aperte'"
+                title="Visualizzazioni su Facebook, Instagram e LinkedIn più le email aperte della newsletter"
                 :trend="s.views.trend" color="var(--sky)" :spark-data="s.views.spark" />
-            <DashStatWidget :index="3" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
-            <DashStatWidget :index="4" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
-            <DashStatWidget :index="5" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--g500)" :spark-data="s.outputs.spark" />
+            <DashStatWidget :index="3" icon="heart" label="Reazioni" :value="s.reactions.value"
+                :sub="s.reactions.value === null ? 'in attesa dei dati dei social' : 'reazioni e Mi piace sui social'"
+                :trend="s.reactions.trend" color="var(--danger)" :spark-data="s.reactions.spark" />
+            <DashStatWidget :index="4" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
+            <DashStatWidget :index="5" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
+            <DashStatWidget :index="6" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--g500)" :spark-data="s.outputs.spark" />
+            <DashStatWidget :index="7" icon="users" label="Follower" :value="s.followers.value"
+                :sub="followersSub" color="var(--success)"
+                title="Follower di Facebook, Instagram e LinkedIn più i contatti attivi della newsletter" />
         </div>
 
         <div class="card card-pad dash-card">
