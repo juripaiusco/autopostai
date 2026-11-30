@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Icon.vue';
@@ -11,7 +11,6 @@ import WidgetHeader from '@/Components/Layout/WidgetHeader.vue';
 import TopChannelCard from '@/Components/Domain/TopChannelCard.vue';
 import ChannelMetricsPanel from '@/Components/Domain/ChannelMetricsPanel.vue';
 import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
-import FilterTabs from '@/Components/UI/FilterTabs.vue';
 import { rangeLabel } from '@/lib/dateRange';
 
 // Metriche da App\Services\DashboardMetrics: dati interni + insights delle
@@ -42,13 +41,6 @@ const range = computed(() => ({ from: props.metrics.period.from, to: props.metri
 const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to));
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
 const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
-
-// Asse sinistro del grafico: visualizzazioni quando ci sono dati, altrimenti
-// pubblicazioni. L'utente può cambiarlo; si riallinea se i dati cambiano.
-const hasViews = computed(() => s.value.views.value !== null);
-const chartPrimary = ref(hasViews.value ? 'views' : 'posts');
-watch(hasViews, (v) => { chartPrimary.value = v ? 'views' : 'posts'; });
-const CHART_TABS = [{ id: 'views', label: 'Visualizzazioni' }, { id: 'posts', label: 'Pubblicazioni' }];
 
 function setRange({ from, to }) {
     router.get(route('dashboard'), { from, to }, { preserveState: true, preserveScroll: true, replace: true });
@@ -104,12 +96,8 @@ function setRange({ from, to }) {
 
         <div class="card card-pad dash-card">
             <WidgetHeader title="Andamento comunicazione"
-                :sub="`${chartPrimary === 'views' ? 'Visualizzazioni' : 'Pubblicazioni'} e commenti ${GRANULARITY[metrics.granularity]} · ${period}`">
-                <template v-if="hasViews" #action>
-                    <FilterTabs v-model="chartPrimary" :tabs="CHART_TABS" aria-label="Asse sinistro del grafico" />
-                </template>
-            </WidgetHeader>
-            <DualAxisChart :data="metrics.series" :primary="chartPrimary" />
+                :sub="`Pubblicazioni, visualizzazioni e commenti ${GRANULARITY[metrics.granularity]} · ${period}`" />
+            <DualAxisChart :data="metrics.series" />
         </div>
 
         <div class="dash-grid">

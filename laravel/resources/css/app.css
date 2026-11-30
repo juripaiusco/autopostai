@@ -807,10 +807,6 @@ a.notif-item:hover{ background: var(--g50); }
     .dash-grid{ grid-template-columns: 1fr !important; }
     .dash-head{ flex-direction: column; align-items: flex-start; gap: 10px; }
     .dash-head h1{ font-size: 28px !important; }
-    /* Selettore dell'asse del grafico: sotto il titolo, a tutta larghezza. */
-    .dash-card .widget-head{ flex-wrap: wrap; }
-    .dash-card .widget-head .filter-tabs{ width: 100%; }
-    .dash-card .widget-head .filter-tab{ flex: 1; justify-content: center; }
     .dash-filters{ width: 100%; margin-left: 0; align-self: stretch; }
     .dash-filters .date-range{ width: 100%; }
     .dash-filters .date-range__trigger{ flex: 1; }

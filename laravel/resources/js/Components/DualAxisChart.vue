@@ -6,18 +6,16 @@ import Icon from '@/Components/Icon.vue';
 
 // data: [{ label, title?, posts, comments, views }] per giorno/settimana/mese
 // del periodo scelto, da DashboardMetrics. label = asse X, title = tooltip.
-// Asse sx: pubblicazioni o visualizzazioni (prop primary); asse dx: commenti.
+// Tre serie insieme, due scale: visualizzazioni (migliaia) ad area sull'asse
+// sx; pubblicazioni e commenti (conteggi piccoli) come linee sull'asse dx,
+// che condividono. Se nel periodo non ci sono visualizzazioni (insights non
+// ancora letti) l'asse sx torna alle pubblicazioni e il dx ai soli commenti.
 const props = defineProps({
     data: { type: Array, required: true },
-    primary: { type: String, default: 'posts' }, // 'posts' | 'views'
 });
 
-const PRIMARY = {
-    posts: { label: 'Pubblicazioni', axis: 'post', icon: 'calendar' },
-    views: { label: 'Visualizzazioni', axis: 'views', icon: 'eye' },
-};
-const prim = computed(() => PRIMARY[props.primary] ?? PRIMARY.posts);
-const pv = (d) => d[props.primary] ?? 0;
+const hasViews = computed(() => props.data.some((d) => (d.views ?? 0) > 0));
+const pv = (d) => (hasViews.value ? d.views ?? 0 : d.posts);
 
 const W = 680, H = 230;
 const PL = 58, PR = 52, PT = 18, PB = 32;
@@ -36,7 +34,8 @@ const n = computed(() => props.data.length);
 // piccoli, es. serie giornaliere). Minimo 4: con tutto a zero niente /0.
 const niceTop = (max, headroom) => 4 * Math.max(1, Math.ceil((max * headroom) / 4));
 const maxV = computed(() => niceTop(Math.max(0, ...props.data.map(pv)), 1.12));
-const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => d.comments)), 1.18));
+// Asse dx: commenti, e con le visualizzazioni a sx anche le pubblicazioni.
+const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => (hasViews.value ? Math.max(d.comments, d.posts) : d.comments))), 1.18));
 
 // Un solo punto (periodo di un giorno): al centro.
 const xOf = (i) => (n.value > 1 ? PL + (i / (n.value - 1)) * IW : PL + IW / 2);
@@ -51,6 +50,9 @@ const yC = (c) => PT + IH - (c / maxC.value) * IH;
 
 const postsPts = computed(() => props.data.map((d, i) => [xOf(i), yV(pv(d))]));
 const commentsPts = computed(() => props.data.map((d, i) => [xOf(i), yC(d.comments)]));
+// Pubblicazioni sull'asse dx: solo quando a sx ci sono le visualizzazioni.
+const postsRightPts = computed(() => props.data.map((d, i) => [xOf(i), yC(d.posts)]));
+const postsRightLine = computed(() => bezierPath(postsRightPts.value));
 
 const postsLine = computed(() => bezierPath(postsPts.value));
 const commentsLine = computed(() => bezierPath(commentsPts.value));
@@ -105,10 +107,17 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
         <div class="chart-legend">
             <div class="chart-legend-item">
                 <div class="stat-icon-badge" style="background: color-mix(in srgb, var(--sky) 14%, var(--bg-surface)); width: 26px; height: 26px">
-                    <Icon :name="prim.icon" :size="14" style="color: var(--sky)" />
+                    <Icon :name="hasViews ? 'eye' : 'calendar'" :size="14" style="color: var(--sky)" />
                 </div>
-                <span class="chart-legend-label">{{ prim.label }}</span>
+                <span class="chart-legend-label">{{ hasViews ? 'Visualizzazioni' : 'Pubblicazioni' }}</span>
                 <span class="chart-legend-axis">asse sx</span>
+            </div>
+            <div v-if="hasViews" class="chart-legend-item">
+                <div class="stat-icon-badge" style="background: color-mix(in srgb, var(--g500) 14%, var(--bg-surface)); width: 26px; height: 26px">
+                    <Icon name="calendar" :size="14" style="color: var(--g500)" />
+                </div>
+                <span class="chart-legend-label">Pubblicazioni</span>
+                <span class="chart-legend-axis">asse dx</span>
             </div>
             <div class="chart-legend-item">
                 <div class="stat-icon-badge" style="background: color-mix(in srgb, var(--primary) 14%, var(--bg-surface)); width: 26px; height: 26px">
@@ -143,9 +152,10 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                   :x="W - PR + 8" :y="t.y + 4" text-anchor="start"
                   font-size="10.5" fill="color-mix(in srgb, var(--primary) 60%, var(--g400))">{{ t.labelC }}</text>
             <text :x="PL - 8" :y="PT - 6" text-anchor="end"
-                  font-size="9.5" fill="var(--sky-strong)" font-weight="600">{{ prim.axis }}</text>
-            <text :x="W - PR + 8" :y="PT - 6" text-anchor="start"
-                  font-size="9.5" fill="var(--primary)" font-weight="600">comm.</text>
+                  font-size="9.5" fill="var(--sky-strong)" font-weight="600">{{ hasViews ? 'views' : 'post' }}</text>
+            <!-- Titolo asse dx allineato al bordo: «post · comm.» non entra nel margine. -->
+            <text :x="W - 2" :y="PT - 6" text-anchor="end"
+                  font-size="9.5" fill="var(--primary)" font-weight="600">{{ hasViews ? 'post · comm.' : 'comm.' }}</text>
             <template v-for="(d, i) in data" :key="'m' + i">
                 <text v-if="showLabel(i)" :x="xOf(i)" :y="H - 8" text-anchor="middle"
                       font-size="11" fill="var(--g400)">{{ d.label }}</text>
@@ -155,6 +165,8 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
             <path :d="areaPath" fill="url(#dualFill)" clip-path="url(#chartReveal)" />
             <path :d="postsLine" fill="none" stroke="var(--sky)" stroke-width="2.5"
                   stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartReveal)" />
+            <path v-if="hasViews" :d="postsRightLine" fill="none" stroke="var(--g500)" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" clip-path="url(#chartReveal)" />
             <path :d="commentsLine" fill="none" stroke="var(--primary)" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round"
                   stroke-dasharray="5 3" clip-path="url(#chartReveal)" />
@@ -163,6 +175,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
             <template v-if="n === 1">
                 <circle :cx="postsPts[0][0]" :cy="postsPts[0][1]" r="4.5" fill="var(--sky)" />
                 <circle :cx="commentsPts[0][0]" :cy="commentsPts[0][1]" r="4" fill="var(--primary)" />
+                <circle v-if="hasViews" :cx="postsRightPts[0][0]" :cy="postsRightPts[0][1]" r="4" fill="var(--g500)" />
             </template>
 
             <template v-if="hover !== null">
@@ -172,6 +185,8 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                         r="4.5" fill="var(--bg-surface)" stroke="var(--sky)" stroke-width="2.5" />
                 <circle :cx="commentsPts[hover][0]" :cy="commentsPts[hover][1]"
                         r="4" fill="var(--bg-surface)" stroke="var(--primary)" stroke-width="2" />
+                <circle v-if="hasViews" :cx="postsRightPts[hover][0]" :cy="postsRightPts[hover][1]"
+                        r="4" fill="var(--bg-surface)" stroke="var(--g500)" stroke-width="2" />
             </template>
         </svg>
 
@@ -182,7 +197,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                 <span style="color: #94a3b8">Pubblicazioni</span>
                 <b style="color: #fff; margin-left: auto">{{ hd.posts.toLocaleString('it-IT') }}</b>
             </div>
-            <div v-if="hd.views !== undefined" class="dual-tooltip__row">
+            <div v-if="hasViews" class="dual-tooltip__row">
                 <Icon name="eye" :size="12" style="color: #7dd3fc; flex-shrink: 0" />
                 <span style="color: #94a3b8">Visualizzazioni</span>
                 <b style="color: #fff; margin-left: auto">{{ hd.views.toLocaleString('it-IT') }}</b>
@@ -200,7 +215,8 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
 /* Legend */
 .chart-legend {
     display: flex;
-    gap: 20px;
+    flex-wrap: wrap; /* tre voci: su mobile vanno a capo */
+    gap: 10px 20px;
     margin-bottom: 14px;
 }
 
@@ -219,6 +235,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
 .chart-legend-axis {
     font-size: 11px;
     color: var(--g400);
+    white-space: nowrap;
 }
 
 /* Tooltip */
