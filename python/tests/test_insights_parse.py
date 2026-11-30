@@ -95,3 +95,40 @@ def test_linkedin_maps_share_statistics():
 
 def test_linkedin_no_elements_is_all_none():
     assert set(linkedin.parse({"elements": []}).values()) == {None}
+
+
+# --- Newsletter Mailchimp / Brevo -------------------------------------------
+from publisher.insights import newsletter  # noqa: E402
+
+# Report reale (sonda 30/11/2026), ridotto.
+MAILCHIMP_REPORT = {
+    "emails_sent": 2766,
+    "bounces": {"hard_bounces": 12, "soft_bounces": 36, "syntax_errors": 0},
+    "opens": {"opens_total": 816, "unique_opens": 480, "proxy_excluded_unique_opens": 275},
+    "clicks": {"clicks_total": 124, "unique_clicks": 101, "unique_subscriber_clicks": 19},
+}
+
+
+def test_mailchimp_unique_opens_delivered_and_clicking_people():
+    assert newsletter.parse_mailchimp(MAILCHIMP_REPORT) == {
+        "views": 480,
+        "reach": 2718,  # 2766 − 12 − 36
+        "reactions": None,
+        "comments": None,
+        "shares": None,
+        "saves": None,
+        "clicks": 19,
+    }
+
+
+def test_brevo_global_stats():
+    # Forma da documentazione Brevo (globalStats); da riverificare in beta.
+    stats = {"uniqueClicks": 30, "clickers": 22, "delivered": 1500, "sent": 1520, "uniqueViews": 410, "viewed": 700}
+    m = newsletter.parse_brevo(stats)
+    assert (m["views"], m["reach"], m["clicks"]) == (410, 1500, 22)
+    assert m["reactions"] is None
+
+
+def test_newsletter_missing_fields_stay_none():
+    assert set(newsletter.parse_mailchimp({}).values()) == {None}
+    assert set(newsletter.parse_brevo({}).values()) == {None}

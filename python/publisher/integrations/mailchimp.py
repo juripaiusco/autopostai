@@ -48,6 +48,21 @@ class Mailchimp:
 
         return post_id, post_url
 
+    # --- Insights (report campagna, iscritti lista) -----------------------
+    def campaign_report(self, campaign_id: str) -> dict:
+        resp = http.get(
+            f"{self.base_url}/reports/{campaign_id}",
+            params={"fields": "emails_sent,bounces,opens,clicks"},
+            headers=self._headers(),
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def list_members(self, list_id: str) -> int | None:
+        resp = http.get(f"{self.base_url}/lists/{list_id}", params={"fields": "stats.member_count"}, headers=self._headers())
+        resp.raise_for_status()
+        return (resp.json().get("stats") or {}).get("member_count")
+
     def delete(self, post_id: str) -> str | None:
         resp = http.delete(f"{self.base_url}/campaigns/{post_id}", headers=self._headers())
         if resp.status_code == 404:

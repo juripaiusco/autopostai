@@ -47,3 +47,21 @@ class Brevo:
         resp = http.get(f"{self.base_url}/emailCampaigns/{post_id}", headers=self._headers())
         resp.raise_for_status()
         return resp.json().get("shareLink")
+
+    # --- Insights (statistiche campagna, iscritti lista) ----------------------
+    # Nota: Brevo accetta le chiamate solo dagli IP autorizzati nel pannello
+    # (Security > Authorised IPs): dal server del worker funziona come l'invio.
+    def campaign_stats(self, campaign_id: str) -> dict:
+        resp = http.get(
+            f"{self.base_url}/emailCampaigns/{campaign_id}",
+            params={"statistics": "globalStats"},
+            headers=self._headers(),
+        )
+        resp.raise_for_status()
+        return (resp.json().get("statistics") or {}).get("globalStats") or {}
+
+    def list_subscribers(self, list_id: str) -> int | None:
+        resp = http.get(f"{self.base_url}/contacts/lists/{list_id}", headers=self._headers())
+        resp.raise_for_status()
+        data = resp.json()
+        return data.get("uniqueSubscribers", data.get("totalSubscribers"))

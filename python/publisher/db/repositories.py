@@ -723,9 +723,10 @@ class InsightRepository:
     se il canale ha un id remoto e: non e' mai stata letta, oppure l'ultima lettura
     e' piu' vecchia dell'intervallo previsto per l'eta' del post (6h / 24h / 72h),
     oppure il post ha passato INSIGHTS_FINAL_AFTER_DAYS e manca l'ultima lettura.
+    Newsletter: solo le campagne Mailchimp/Brevo (l'SMTP ha i conteggi nel post).
     """
 
-    CHANNELS = ("facebook", "instagram", "linkedin")
+    CHANNELS = ("facebook", "instagram", "linkedin", "newsletter")
 
     def __init__(self, conn: Connection):
         self.conn = conn
@@ -754,6 +755,12 @@ class InsightRepository:
         for ch in self.CHANNELS:
             # JSON null / stringa vuota contano come "nessun id remoto".
             remote_id = f"NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.{ch}.id')), 'null'), '')"
+            # Newsletter SMTP esclusa: i suoi numeri sono gia' nel post. Righe vecchie
+            # senza provider ammesse: il fetcher lo risolve dalle chiavi dei settings.
+            extra = (
+                "AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.newsletter.provider')), '') <> 'smtp_custom'"
+                if ch == "newsletter" else ""
+            )
             selects.append(
                 f"""
                 SELECT  p.id                    AS id,
@@ -763,7 +770,11 @@ class InsightRepository:
                         pi.fetched_at           AS fetched_at,
                         s.meta_page_id          AS meta_page_id,
                         s.linkedin_company_id   AS linkedin_company_id,
-                        s.linkedin_token        AS linkedin_token
+                        s.linkedin_token        AS linkedin_token,
+                        p.channels              AS channels,
+                        s.nl_mailchimp_api      AS nl_mailchimp_api,
+                        s.nl_mailchimp_datacenter AS nl_mailchimp_datacenter,
+                        s.nl_brevo_api          AS nl_brevo_api
                     FROM {posts} p
                     INNER JOIN {settings} s ON s.user_id = p.user_id
                     LEFT JOIN {insights} pi ON pi.post_id = p.id AND pi.channel = '{ch}'
@@ -772,6 +783,7 @@ class InsightRepository:
                     AND p.published_at <= :now
                     AND p.published_at >= :backfill_from
                     AND {remote_id} IS NOT NULL
+                    {extra}
                     AND (
                         pi.id IS NULL
                         OR (pi.final = 0 AND p.published_at <= :final_before)
@@ -832,7 +844,12 @@ class FollowerRepository:
                         u.channels              AS channels,
                         s.meta_page_id          AS meta_page_id,
                         s.linkedin_company_id   AS linkedin_company_id,
-                        s.linkedin_token        AS linkedin_token
+                        s.linkedin_token        AS linkedin_token,
+                        s.nl_mailchimp_api      AS nl_mailchimp_api,
+                        s.nl_mailchimp_datacenter AS nl_mailchimp_datacenter,
+                        s.nl_mailchimp_list_id  AS nl_mailchimp_list_id,
+                        s.nl_brevo_api          AS nl_brevo_api,
+                        s.nl_brevo_list_id      AS nl_brevo_list_id
                     FROM {users} u
                     INNER JOIN {settings} s ON s.user_id = u.id
                 ORDER BY u.id

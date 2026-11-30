@@ -9,7 +9,7 @@ from sqlalchemy import text
 from publisher import config
 from publisher.db.engine import get_engine
 from publisher.tasks import followers_get
-from publisher.tasks.followers_get import _is_due, connected_channels
+from publisher.tasks.followers_get import _is_due, connected_channels, newsletter_provider
 
 
 def _account(**kw):
@@ -73,3 +73,14 @@ def test_dry_run_writes_one_snapshot_per_day():
     finally:
         trans.rollback()
         conn.close()
+
+
+def test_newsletter_followers_only_for_mailchimp_or_brevo_with_list():
+    on = json.dumps({"newsletter": {"on": True}})
+    assert connected_channels(_account(channels=on, nl_mailchimp_api="k", nl_mailchimp_list_id="L")) == ["newsletter"]
+    assert connected_channels(_account(channels=on, nl_brevo_api="k", nl_brevo_list_id="3")) == ["newsletter"]
+    # Lista predefinita mancante o account SMTP: niente (per l'SMTP conta Laravel i contatti).
+    assert connected_channels(_account(channels=on, nl_mailchimp_api="k")) == []
+    assert connected_channels(_account(channels=on)) == []
+    # Precedenza come Settings::newsletterProvider(): Mailchimp prima di Brevo.
+    assert newsletter_provider({"nl_mailchimp_api": "a", "nl_mailchimp_list_id": "L", "nl_brevo_api": "b", "nl_brevo_list_id": "1"}) == "mailchimp"

@@ -3,7 +3,8 @@
 Sotto-piano F (dashboard fase 2). Una lettura riuscita al giorno per coppia
 account/canale, salvata in follower_snapshots. Si legge un canale solo se e'
 attivo sull'account (users.channels.<canale>.on) e ha la connessione:
-meta_page_id per Facebook/Instagram, token + company id per LinkedIn.
+meta_page_id per Facebook/Instagram, token + company id per LinkedIn,
+chiave + lista predefinita per la newsletter Mailchimp/Brevo (iscritti).
 
 Lettura fallita -> riga del giorno con followers NULL, riprovata dopo
 FOLLOWERS_RETRY_MINUTES (non a ogni minuto). Al massimo FOLLOWERS_BATCH_SIZE
@@ -20,12 +21,14 @@ from sqlalchemy.engine import Connection
 
 from publisher import config
 from publisher.db.repositories import FollowerRepository
+from publisher.integrations.brevo import Brevo
 from publisher.integrations.linkedin import LinkedIn
+from publisher.integrations.mailchimp import Mailchimp
 from publisher.integrations.meta import Meta
 
 log = logging.getLogger(__name__)
 
-CHANNELS = ("facebook", "instagram", "linkedin")
+CHANNELS = ("facebook", "instagram", "linkedin", "newsletter")
 
 
 def run(conn: Connection) -> None:
@@ -78,11 +81,31 @@ def connected_channels(account: dict) -> list[str]:
             continue
         if ch == "linkedin" and not (account.get("linkedin_token") and account.get("linkedin_company_id")):
             continue
+        # Newsletter: solo Mailchimp/Brevo (iscritti della lista predefinita);
+        # per l'SMTP i «follower» sono i contatti FaPer3, li conta Laravel.
+        if ch == "newsletter" and newsletter_provider(account) is None:
+            continue
         out.append(ch)
     return out
 
 
+def newsletter_provider(account: dict) -> str | None:
+    """Provider dell'account con chiave e lista predefinita, stessa precedenza di
+    Settings::newsletterProvider() (Mailchimp > Brevo > SMTP). None per SMTP o
+    configurazione incompleta."""
+    if account.get("nl_mailchimp_api"):
+        return "mailchimp" if account.get("nl_mailchimp_list_id") else None
+    if account.get("nl_brevo_api"):
+        return "brevo" if account.get("nl_brevo_list_id") else None
+    return None
+
+
 def fetch(account: dict, channel: str) -> int | None:
+    if channel == "newsletter":
+        if newsletter_provider(account) == "mailchimp":
+            client = Mailchimp(account["nl_mailchimp_api"], account["nl_mailchimp_datacenter"])
+            return client.list_members(account["nl_mailchimp_list_id"])
+        return Brevo(account["nl_brevo_api"]).list_subscribers(account["nl_brevo_list_id"])
     if channel == "linkedin":
         return LinkedIn(token=account["linkedin_token"], company_id=account["linkedin_company_id"]).followers()
     meta = Meta(page_id=account["meta_page_id"], user_access_token=config.META_USER_ACCESS_TOKEN)

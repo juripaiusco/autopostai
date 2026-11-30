@@ -127,3 +127,21 @@ def test_failed_read_keeps_previous_values(conn):
     row = _rows(conn, post_id)["facebook"]
     assert row["views"] == 50
     assert _fmt(row["fetched_at"]) == _fmt(now)
+
+
+@pytest.mark.skipif(not config.DRY_RUN, reason="richiede PUBLISHER_DRY_RUN=1")
+def test_reads_newsletter_campaigns_but_not_smtp(conn):
+    now = datetime.now(config.LOCAL_TIMEZONE).replace(tzinfo=None)
+    user_id = _user(conn)
+    campaign = _seed_post(conn, user_id, _fmt(now - timedelta(hours=3)),
+                          {"newsletter": {"on": True, "id": "58caef8205", "provider": "mailchimp"}})
+    smtp = _seed_post(conn, user_id, _fmt(now - timedelta(hours=3)),
+                      {"newsletter": {"on": True, "id": "smtp-1", "provider": "smtp_custom"}})
+
+    due = {(r["id"], r["channel"]) for r in InsightRepository(conn).due(now, 100)}
+    assert (campaign, "newsletter") in due
+    assert (smtp, "newsletter") not in due
+
+    insights_get.run(conn)
+    row = _rows(conn, campaign)["newsletter"]
+    assert row["views"] > 0 and row["saves"] is None
