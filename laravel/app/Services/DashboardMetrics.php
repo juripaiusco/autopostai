@@ -275,8 +275,11 @@ class DashboardMetrics
             ->get(['user_id', 'channel', 'date', 'followers']);
 
         $start = $this->start->toDateString();
+        // Account newsletter Mailchimp/Brevo: iscritti della lista (snapshot del worker).
+        // Gli altri (SMTP) usano i contatti FaPer3: vedi newsletterFollowers().
+        $listUsers = $snapshots->where('channel', 'newsletter')->pluck('user_id')->unique()->values()->all();
 
-        return $snapshots->groupBy('channel')->map(function (Collection $rows) use ($start) {
+        $byChannel = $snapshots->groupBy('channel')->map(function (Collection $rows) use ($start) {
             $value = 0;
             $delta = 0;
             $current = false;
@@ -293,18 +296,27 @@ class DashboardMetrics
             }
 
             return $current ? ['value' => $value, 'delta' => $delta] : null;
-        })->filter()->put('newsletter', $this->newsletterFollowers())->filter()->all();
+        })->filter();
+
+        $parts = array_filter([$byChannel->get('newsletter'), $this->newsletterFollowers($listUsers)]);
+
+        return $byChannel->put('newsletter', $parts ? [
+            'value' => array_sum(array_column($parts, 'value')),
+            'delta' => array_sum(array_column($parts, 'delta')),
+        ] : null)->filter()->all();
     }
 
     /**
-     * «Follower» della newsletter = contatti attivi (gli stessi a cui il worker
-     * invia, publisher ContactRepository: status active, non eliminati).
+     * «Follower» della newsletter SMTP = contatti attivi (gli stessi a cui il
+     * worker invia, publisher ContactRepository: status active, non eliminati).
+     * Esclusi gli account con iscritti della lista Mailchimp/Brevo ($listUsers).
      * Non c'è storico: il valore è quello di oggi. Delta = attivi creati nel
-     * periodo − disiscritti nel periodo. null se l'account non ha contatti.
+     * periodo − disiscritti nel periodo. null se nessun contatto.
      */
-    private function newsletterFollowers(): ?array
+    private function newsletterFollowers(array $listUsers = []): ?array
     {
-        $contacts = fn () => Contact::query()->visibleTo($this->me, $this->scopedUserId);
+        $contacts = fn () => Contact::query()->visibleTo($this->me, $this->scopedUserId)
+            ->when($listUsers, fn ($q) => $q->whereNotIn('user_id', $listUsers));
 
         $active = $contacts()->where('status', 'active')->count();
         if ($active === 0 && !$contacts()->exists()) {

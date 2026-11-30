@@ -64,9 +64,9 @@ const channelErrors = computed(() => props.post.channelErrors ?? []);
 
 // Risultati complessivi = somma dei canali che hanno il dato:
 // - social: insights della piattaforma (post.insightsByChannel, worker insights_get);
-// - newsletter smtp_custom (pixel + email_sends): views = email aperte, persone
-//   raggiunte = email consegnate (inviate − rimbalzate).
-// Mailchimp/Brevo e WordPress non hanno dati. null = nessun canale ha il dato (N/D).
+// - newsletter smtp_custom (pixel + email_sends) e campagne Mailchimp/Brevo
+//   (report del provider): views = email aperte, persone raggiunte = consegnate.
+// WordPress non ha dati. null = nessun canale ha il dato (N/D).
 // Persone raggiunte è una somma per canale: chi ha visto il post su due canali conta due volte.
 const SOCIAL = ['facebook', 'instagram', 'linkedin'];
 const nlStats = computed(() => {
@@ -81,10 +81,13 @@ function sumOf(values) {
     const known = values.filter((v) => v !== null && v !== undefined);
     return known.length ? known.reduce((a, b) => a + b, 0) : null;
 }
-const kpiViews = computed(() => sumOf([...socialInsights.value.map((i) => i.views), nlStats.value?.opened]));
+// Campagna Mailchimp/Brevo: report letto dal worker (stessa lettura dell'SMTP).
+const nlCampaign = computed(() => (props.post.newsletter?.campaign ? props.post.insightsByChannel?.newsletter ?? null : null));
+const kpiViews = computed(() => sumOf([...socialInsights.value.map((i) => i.views), nlStats.value?.opened, nlCampaign.value?.views]));
 const kpiReach = computed(() => sumOf([
     ...socialInsights.value.map((i) => i.reach),
     nlStats.value ? Math.max(0, nlStats.value.sent - nlStats.value.bounced) : null,
+    nlCampaign.value?.reach,
 ]));
 const kpiReactions = computed(() => sumOf(socialInsights.value.map((i) => i.reactions)));
 const kpiShares = computed(() => sumOf(socialInsights.value.map((i) => i.shares)));
@@ -97,7 +100,7 @@ const kpiComments = computed(() => props.post.channels
 // Da dove vengono views/persone raggiunte: sotto il numero e nel tooltip.
 const kpiSource = computed(() => {
     const social = socialInsights.value.some((i) => i.views !== null);
-    const nl = nlStats.value !== null;
+    const nl = nlStats.value !== null || nlCampaign.value?.views != null;
     if (social && nl) return { note: 'social + newsletter', title: 'Somma di social e newsletter (email aperte / consegnate).' };
     if (nl) return { note: 'solo newsletter', title: 'Dalla newsletter: email aperte / consegnate.' };
     return { note: 'dai social', title: 'Somma dei canali social: chi vede il post su più canali conta più volte.' };

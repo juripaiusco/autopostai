@@ -51,10 +51,23 @@ const insTitle = computed(() => {
     return parts.join(' · ') + (perChannel.length > 1 ? ` (views: ${perChannel.join(' · ')})` : '');
 });
 
+// Campagna Mailchimp/Brevo: report della piattaforma (insights.newsletter).
+const camp = computed(() => (nl.value?.campaign ? props.insights?.newsletter ?? null : null));
+const campRate = computed(() => (camp.value?.views != null && camp.value?.reach > 0
+    ? Math.round((camp.value.views / camp.value.reach) * 100) : null));
+
 const nlTitle = computed(() => {
     const n = nl.value;
     if (!n) return '';
-    if (n.campaign) return 'Campagna newsletter inviata';
+    if (n.campaign) {
+        const c = camp.value;
+        if (!c) return 'Campagna newsletter inviata · dati della piattaforma in arrivo';
+        const parts = ['Campagna newsletter inviata'];
+        if (c.reach != null) parts.push(plural(c.reach, 'email consegnata', 'email consegnate'));
+        if (c.views != null) parts.push(`${plural(c.views, 'aperta', 'aperte')}${campRate.value !== null ? ` (${campRate.value}%)` : ''}`);
+        if (c.clicks != null) parts.push(plural(c.clicks, 'click', 'click'));
+        return parts.join(' · ');
+    }
 
     const head = n.sending
         ? (n.total !== null
@@ -88,10 +101,18 @@ const nlTitle = computed(() => {
         </template>
 
         <template v-if="nl">
-            <span v-if="nl.campaign" class="activity__row">
-                <ChannelIcon id="newsletter" :size="13" class="activity__icon" />
-                <span class="activity__muted">Inviata</span>
-            </span>
+            <template v-if="nl.campaign">
+                <span class="activity__row">
+                    <ChannelIcon id="newsletter" :size="13" class="activity__icon" />
+                    <span v-if="camp?.reach != null" class="activity__val">{{ fmt(camp.reach) }}</span>
+                    <span class="activity__muted">{{ camp?.reach != null ? 'consegnate' : 'Inviata' }}</span>
+                </span>
+                <span v-if="camp?.views != null" class="activity__row">
+                    <Icon name="eye" :size="13" class="activity__icon" />
+                    <span class="activity__val">{{ fmt(camp.views) }}</span>
+                    <span class="activity__muted">aperte<template v-if="campRate !== null"> · {{ campRate }}%</template></span>
+                </span>
+            </template>
 
             <template v-else>
                 <span class="activity__row">

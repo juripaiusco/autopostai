@@ -195,3 +195,41 @@ it('gives the chart series per channel with the same points as the overall serie
         ->and(collect($m['series_by_channel']['linkedin'])->sum('posts'))->toBe(0)
         ->and(collect($m['series'])->sum('views'))->toBe(400);
 });
+
+it('counts Mailchimp/Brevo campaigns from their report and list subscribers as followers', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    $campaign = Post::factory()->create([
+        'user_id' => $user->id, 'created_by_user_id' => $user->id, 'published' => '1',
+        'published_at' => '2026-11-03 10:00:00',
+        'channels' => ['newsletter' => ['on' => true, 'id' => '58caef8205', 'provider' => 'mailchimp']],
+    ]);
+    PostInsight::factory()->for($campaign)->create([
+        'channel' => 'newsletter', 'views' => 480, 'reach' => 2718, 'clicks' => 19,
+        'reactions' => null, 'comments' => null, 'shares' => null,
+    ]);
+    // Iscritti della lista: valgono questi, non i contatti FaPer3 dello stesso account.
+    FollowerSnapshot::factory()->create(['user_id' => $user->id, 'channel' => 'newsletter', 'date' => '2026-10-31', 'followers' => 3100]);
+    FollowerSnapshot::factory()->create(['user_id' => $user->id, 'channel' => 'newsletter', 'date' => '2026-11-09', 'followers' => 3169]);
+    App\Models\Contact::factory()->count(3)->create(['user_id' => $user->id, 'status' => 'active']);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+    $nl = collect($m['channels'])->firstWhere('id', 'newsletter');
+
+    expect($nl['views'])->toBe(480)
+        ->and($nl['reach'])->toBe(2718)
+        ->and($nl['followers'])->toBe(3169)
+        ->and($nl['followers_delta'])->toBe(69)
+        ->and($m['stats']['views']['value'])->toBe(480);
+
+    $this->travelBack();
+    $rows = null;
+    $this->actingAs($user)->get(route('posts'))
+        ->assertInertia(function (Assert $page) use (&$rows) {
+            $rows = collect($page->toArray()['props']['posts']['data'])->keyBy('id');
+        });
+
+    // La campagna resta separata dai social nel riepilogo della lista.
+    expect($rows[$campaign->id]['insights']['views'])->toBeNull()
+        ->and($rows[$campaign->id]['insights']['newsletter'])->toBe(['views' => 480, 'reach' => 2718, 'clicks' => 19]);
+});

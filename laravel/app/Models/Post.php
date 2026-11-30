@@ -166,9 +166,11 @@ class Post extends Model
 
     /**
      * Riepilogo insights per liste (cella «Attività», ultimi post in dashboard,
-     * MCP list_posts): somme sui canali letti di views, reach, reazioni e
-     * condivisioni — ognuna null se nessun canale ha il dato — più views/reach
-     * per canale per il tooltip. null se il worker non ha ancora letto il post.
+     * MCP list_posts): somme sui social letti di views, reach, reazioni e
+     * condivisioni — ognuna null se nessun social ha il dato — più views/reach
+     * per canale per il tooltip; `newsletter` = report della campagna
+     * Mailchimp/Brevo (aperte, consegnate, click), tenuto a parte come per
+     * l'SMTP. null se il worker non ha ancora letto il post.
      */
     public function insightsSummary(): ?array
     {
@@ -176,20 +178,23 @@ class Post extends Model
             return null;
         }
 
-        $sum = function (string $metric): ?int {
-            $values = $this->insights->pluck($metric)->filter(fn ($v) => $v !== null);
+        $social = $this->insights->where('channel', '!=', 'newsletter');
+        $sum = function (string $metric) use ($social): ?int {
+            $values = $social->pluck($metric)->filter(fn ($v) => $v !== null);
 
             return $values->isEmpty() ? null : (int) $values->sum();
         };
+        $nl = $this->insights->firstWhere('channel', 'newsletter');
 
         return [
             'views' => $sum('views'),
             'reach' => $sum('reach'),
             'reactions' => $sum('reactions'),
             'shares' => $sum('shares'),
-            'channels' => $this->insights
+            'channels' => $social
                 ->mapWithKeys(fn (PostInsight $i) => [$i->channel => ['views' => $i->views, 'reach' => $i->reach]])
                 ->all(),
+            'newsletter' => $nl ? ['views' => $nl->views, 'reach' => $nl->reach, 'clicks' => $nl->clicks] : null,
         ];
     }
 

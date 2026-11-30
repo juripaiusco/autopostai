@@ -6,8 +6,9 @@ import { CH_CONFIG } from '@/data/dashboardMock';
 // Pannello "Metriche per canale": gli stessi KPI per tutti i canali, per
 // confrontarli. data: [{ id, posts, comments, replies, views, reach, reactions,
 // views_per_post, followers, followers_delta }] da DashboardMetrics.
-// Newsletter SMTP mappata sugli stessi KPI: views = email aperte, raggiunti =
-// email consegnate, follower = contatti attivi. WordPress: nessuna statistica.
+// Newsletter (SMTP e campagne Mailchimp/Brevo) sugli stessi KPI: views = email
+// aperte, raggiunti = email consegnate, follower = iscritti della lista o
+// contatti attivi. WordPress: nessuna statistica.
 // null = dato non disponibile («—»).
 const props = defineProps({
     data: { type: Array, required: true },
@@ -19,9 +20,9 @@ const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
 
 // Tooltip delle celle newsletter: cosa significa il numero per le email.
 const NL_HINT = {
-    views: 'Email aperte',
-    reach: 'Email consegnate (inviate meno rimbalzate)',
-    followers: 'Contatti attivi',
+    views: 'Email aperte (persone che hanno aperto)',
+    reach: 'Email consegnate',
+    followers: 'Iscritti della lista Mailchimp/Brevo o, per la newsletter FaPer3, contatti attivi',
 };
 
 const rows = computed(() => props.data.map((c) => ({

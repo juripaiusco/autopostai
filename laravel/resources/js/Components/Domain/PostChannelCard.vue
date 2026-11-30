@@ -48,9 +48,22 @@ const fmt = (n) => (n === null || n === undefined ? null : n.toLocaleString('it-
 // altrimenti quelli raccolti dal monitoraggio. LinkedIn non dà i salvataggi
 // ma i click: al loro posto. WordPress: nessuna statistica, tutto N/D.
 // Newsletter smtp_custom: numeri da channels.newsletter (stats + recipients).
-// Mailchimp/Brevo: nessun dato salvato, tutto N/D.
+// Mailchimp/Brevo: report della campagna (consegnate, aperte, click) letto dal worker.
 const metrics = computed(() => {
     const nl = props.newsletter;
+    if (props.channelId === 'newsletter' && nl?.campaign) {
+        // Campagna Mailchimp/Brevo: report letto dal worker (insights_get).
+        const i = props.insights ?? {};
+        const rate = (num, den) => (num != null && den > 0 ? `${Math.round((num / den) * 100)}%` : null);
+        return [
+            { lab: 'Consegnate', val: fmt(i.reach) },
+            { lab: 'Aperte', val: fmt(i.views), title: 'Persone che hanno aperto l\'email' },
+            { lab: 'Tasso apertura', val: rate(i.views, i.reach) },
+            { lab: 'Click', val: fmt(i.clicks), title: 'Persone che hanno cliccato almeno un link' },
+            { lab: 'Tasso di click', val: rate(i.clicks, i.reach) },
+            { lab: 'Click su aperte', val: rate(i.clicks, i.views), title: 'Chi ha cliccato tra chi ha aperto' },
+        ];
+    }
     if (props.channelId === 'newsletter') {
         const smtp = nl && !nl.campaign;
         const delivered = smtp ? nl.sent - nl.bounced : null;
@@ -87,7 +100,7 @@ const foot = computed(() => {
         if (!nl.sending) return 'Invio completato';
         return nl.total !== null ? `Invio in corso · ${fmt(nl.sent)} di ${fmt(nl.total)}` : 'Invio in corso';
     }
-    if (SOCIAL.includes(props.channelId)) {
+    if (SOCIAL.includes(props.channelId) || nl?.campaign) {
         return props.insights?.fetched_at
             ? `Dati della piattaforma aggiornati il ${formatDate(props.insights.fetched_at)}`
             : 'Dati della piattaforma in arrivo: si aggiornano nel corso della giornata';
