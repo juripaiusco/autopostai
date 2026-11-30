@@ -5,6 +5,8 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+## [2.6.0] — 2026-11-30
+
 ### Novità
 - La dashboard mostra le visualizzazioni e le persone raggiunte dai tuoi post su Facebook, Instagram e LinkedIn, con il confronto sul periodo precedente. Nel grafico «Andamento comunicazione» puoi scegliere se vedere visualizzazioni o pubblicazioni, la tabella per canale riporta anche follower e variazione nel periodo e gli ultimi post la colonna «Views». I dati arrivano dalle piattaforme e si aggiornano nel corso della giornata.
 - Nella pagina del post, «Risultati complessivi» e i riquadri di ogni canale mostrano i numeri veri di Facebook, Instagram e LinkedIn: visualizzazioni, persone raggiunte, reazioni, commenti, condivisioni, salvataggi (Instagram) e click (LinkedIn), con l'ora dell'ultimo aggiornamento.
