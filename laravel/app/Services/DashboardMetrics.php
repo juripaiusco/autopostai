@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Comment;
-use App\Models\EmailSend;
+use App\Models\Contact;
 use App\Models\FollowerSnapshot;
 use App\Models\Post;
 use App\Models\PostInsight;
@@ -83,10 +83,12 @@ class DashboardMetrics
         // Eventi da caricare: dal periodo precedente a quello scelto (trend).
         $from = $this->start->copy()->subDays($this->days());
 
-        // Una riga per ogni uscita post×canale (il canale ha un id remoto).
-        $outputs = $this->posts()
+        $postRows = $this->posts()
             ->where('published_at', '>=', $from)
-            ->get(['id', 'published_at', 'channels'])
+            ->get(['id', 'published_at', 'channels']);
+
+        // Una riga per ogni uscita post×canale (il canale ha un id remoto).
+        $outputs = $postRows
             ->flatMap(fn (Post $p) => collect($p->channels ?? [])
                 ->filter(fn ($c) => is_array($c) && !empty($c['on']) && !empty($c['id']))
                 ->keys()
@@ -104,7 +106,9 @@ class DashboardMetrics
             ->filter(fn ($c) => $c->reply_id && $c->reply_created_time)
             ->map(fn ($c) => ['channel' => $c->channel, 'at' => $c->reply_created_time]);
         $postsOut = $outputs->unique('post_id');
-        $insights = $this->insights($outputs);
+        // Insights dei social + newsletter SMTP mappata sugli stessi KPI, così i
+        // canali si confrontano tra loro (totali, serie, per canale).
+        $insights = $this->insights($outputs)->concat($this->newsletterEvents($postRows))->values();
         $followers = $this->followers();
 
         $start = $this->start;
@@ -118,6 +122,10 @@ class DashboardMetrics
                 'replies' => $this->stat($replies),
                 'views' => $this->stat($insights, 'views'),
                 'reach' => $this->stat($insights, 'reach'),
+                'reactions' => $this->stat($insights, 'reactions'),
+                // Follower: istantanea (non un conteggio di eventi), quindi niente trend %
+                // né mini-grafico; delta = variazione nel periodo.
+                'followers' => $this->followersStat($followers),
             ],
             'granularity' => $this->granularity(),
             'series' => $this->series($postsOut, $received, $insights),
@@ -126,7 +134,6 @@ class DashboardMetrics
                 'posts' => $this->between($outputs->where('channel', $id), $start)->count(),
                 'comments' => $this->between($received->where('channel', $id), $start)->count(),
                 'replies' => $this->between($replies->where('channel', $id), $start)->count(),
-                'opens' => $id === 'newsletter' ? $this->newsletterOpens($start) : null,
                 ...$this->channelInsights($this->between($insights->where('channel', $id), $start)),
                 'followers' => $followers[$id]['value'] ?? null,
                 'followers_delta' => $followers[$id]['delta'] ?? null,
@@ -198,13 +205,35 @@ class DashboardMetrics
 
         return PostInsight::query()
             ->whereIn('post_id', $outputs->pluck('post_id')->unique()->values())
-            ->get(['post_id', 'channel', 'views', 'reach'])
+            ->get(['post_id', 'channel', 'views', 'reach', 'reactions'])
             ->filter(fn (PostInsight $i) => $publishedAt->has("{$i->post_id}:{$i->channel}"))
             ->map(fn (PostInsight $i) => [
                 'channel' => $i->channel,
                 'at' => $publishedAt["{$i->post_id}:{$i->channel}"],
                 'views' => $i->views,
                 'reach' => $i->reach,
+                'reactions' => $i->reactions,
+            ])
+            ->values();
+    }
+
+    /**
+     * Newsletter SMTP con gli stessi KPI dei social, dai conteggi già nel post
+     * (Post::newsletterProgress(), come la pagina post): visualizzazioni = email
+     * aperte, persone raggiunte = email consegnate (inviate − rimbalzate).
+     * Reazioni: non esistono per le email. Mailchimp/Brevo: nessun dato.
+     */
+    private function newsletterEvents(Collection $posts): Collection
+    {
+        return $posts
+            ->map(fn (Post $p) => [$p, $p->newsletterProgress()])
+            ->filter(fn ($pair) => $pair[1] !== null && !$pair[1]['campaign'] && $pair[1]['sent'] > 0)
+            ->map(fn ($pair) => [
+                'channel' => 'newsletter',
+                'at' => $pair[0]->published_at,
+                'views' => $pair[1]['opened'],
+                'reach' => max(0, $pair[1]['sent'] - $pair[1]['bounced']),
+                'reactions' => null,
             ])
             ->values();
     }
@@ -218,6 +247,7 @@ class DashboardMetrics
         return [
             'views' => $views,
             'reach' => $this->total($events, 'reach'),
+            'reactions' => $this->total($events, 'reactions'),
             'views_per_post' => $views !== null && $withViews > 0 ? (int) round($views / $withViews) : null,
         ];
     }
@@ -256,7 +286,43 @@ class DashboardMetrics
             }
 
             return $current ? ['value' => $value, 'delta' => $delta] : null;
-        })->filter()->all();
+        })->filter()->put('newsletter', $this->newsletterFollowers())->filter()->all();
+    }
+
+    /**
+     * «Follower» della newsletter = contatti attivi (gli stessi a cui il worker
+     * invia, publisher ContactRepository: status active, non eliminati).
+     * Non c'è storico: il valore è quello di oggi. Delta = attivi creati nel
+     * periodo − disiscritti nel periodo. null se l'account non ha contatti.
+     */
+    private function newsletterFollowers(): ?array
+    {
+        $contacts = fn () => Contact::query()->visibleTo($this->me, $this->scopedUserId);
+
+        $active = $contacts()->where('status', 'active')->count();
+        if ($active === 0 && !$contacts()->exists()) {
+            return null;
+        }
+
+        $joined = $contacts()->where('status', 'active')
+            ->where('created_at', '>=', $this->start)->where('created_at', '<', $this->end)->count();
+        $left = $contacts()->whereNotNull('unsubscribed_at')
+            ->where('unsubscribed_at', '>=', $this->start)->where('unsubscribed_at', '<', $this->end)->count();
+
+        return ['value' => $active, 'delta' => $joined - $left];
+    }
+
+    /** Totale follower su tutti i canali (social + contatti newsletter); null se nessun dato. */
+    private function followersStat(array $followers): array
+    {
+        $rows = collect($followers);
+
+        return [
+            'value' => $rows->isEmpty() ? null : (int) $rows->sum('value'),
+            'delta' => $rows->isEmpty() ? null : (int) $rows->sum('delta'),
+            'trend' => null,
+            'spark' => null,
+        ];
     }
 
     /** Account visibili con le stesse regole di Post::scopeVisibleTo. */
@@ -284,7 +350,7 @@ class DashboardMetrics
      * Serie «Andamento comunicazione» sul periodo scelto: un punto per giorno,
      * per blocco di 7 giorni dall'inizio periodo (ultimo anche parziale) o per
      * mese di calendario tagliato ai bordi del periodo.
-     * Ogni punto: label (asse), title (tooltip), posts, comments, views.
+     * Ogni punto: label (asse), title (tooltip), posts, comments, views, reactions.
      */
     private function series(Collection $posts, Collection $comments, Collection $insights): array
     {
@@ -317,6 +383,7 @@ class DashboardMetrics
                 'posts' => $this->between($posts, $from, $to)->count(),
                 'comments' => $this->between($comments, $from, $to)->count(),
                 'views' => $this->total($this->between($insights, $from, $to), 'views') ?? 0,
+                'reactions' => $this->total($this->between($insights, $from, $to), 'reactions') ?? 0,
             ];
             $cursor = $next;
         }
@@ -328,15 +395,5 @@ class DashboardMetrics
     private function dayLabel(Carbon $day, bool $withYear = false): string
     {
         return $day->day.' '.strtolower(self::MONTHS_IT[$day->month]).($withYear ? ' '.$day->year : '');
-    }
-
-    /** Aperture tracciate dal pixel: solo newsletter SMTP custom. */
-    private function newsletterOpens(Carbon $from): int
-    {
-        return EmailSend::query()
-            ->whereIn('post_id', $this->posts()->select('id'))
-            ->where('opened_at', '>=', $from)
-            ->where('opened_at', '<', $this->end)
-            ->count();
     }
 }

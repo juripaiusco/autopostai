@@ -159,3 +159,20 @@ it('summarizes insights for the post list activity cell and list_posts', functio
         ->assertOk()
         ->assertSee(['"insights"', '"views":400']);
 });
+
+it('sums reactions in stats, series and per channel, null when no platform gives them', function () {
+    $this->travelTo('2026-11-26 12:00:00');
+    $user = insightsUser();
+    $a = insightsPost($user, '2026-11-03 10:00:00', ['facebook' => '1_1', 'linkedin' => 'urn:li:share:1']);
+    PostInsight::factory()->for($a)->create(['channel' => 'facebook', 'reactions' => 40]);
+    PostInsight::factory()->for($a)->create(['channel' => 'linkedin', 'reactions' => 2]);
+
+    $m = dashboardProps($user, ['from' => '2026-11-01', 'to' => '2026-11-10'])['metrics'];
+    $ch = collect($m['channels'])->keyBy('id');
+
+    expect($m['stats']['reactions']['value'])->toBe(42)
+        ->and(collect($m['series'])->sum('reactions'))->toBe(42)
+        ->and($ch['facebook']['reactions'])->toBe(40)
+        ->and($ch['instagram']['reactions'])->toBeNull()
+        ->and($ch['newsletter']['reactions'])->toBeNull();
+});

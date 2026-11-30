@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Comment;
 use App\Models\Contact;
-use App\Models\EmailSend;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,8 +62,8 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(1, $m['stats']['replies']['value']);
 
         $facebook = collect($m['channels'])->firstWhere('id', 'facebook');
-        $this->assertSame(['id' => 'facebook', 'posts' => 1, 'comments' => 4, 'replies' => 1, 'opens' => null,
-            'views' => null, 'reach' => null, 'views_per_post' => null, 'followers' => null, 'followers_delta' => null], $facebook);
+        $this->assertSame(['id' => 'facebook', 'posts' => 1, 'comments' => 4, 'replies' => 1, 
+            'views' => null, 'reach' => null, 'reactions' => null, 'views_per_post' => null, 'followers' => null, 'followers_delta' => null], $facebook);
         $this->assertSame(1, collect($m['channels'])->firstWhere('id', 'linkedin')['posts']);
     }
 
@@ -97,7 +96,7 @@ class DashboardMetricsTest extends TestCase
 
         $this->assertSame('month', $m['granularity']);
         $this->assertCount(12, $m['series']);
-        $this->assertSame(['label' => 'Nov', 'title' => 'Novembre 2026', 'posts' => 1, 'comments' => 0, 'views' => 0], $m['series'][10]);
+        $this->assertSame(['label' => 'Nov', 'title' => 'Novembre 2026', 'posts' => 1, 'comments' => 0, 'views' => 0, 'reactions' => 0], $m['series'][10]);
         $this->assertSame('Gen', $m['series'][0]['label']);
     }
 
@@ -110,7 +109,7 @@ class DashboardMetricsTest extends TestCase
         $daily = $this->metrics($user, ['from' => '2026-11-17', 'to' => '2026-11-26']);
         $this->assertSame('day', $daily['granularity']);
         $this->assertCount(10, $daily['series']);
-        $this->assertSame(['label' => '23 nov', 'title' => '23 nov 2026', 'posts' => 1, 'comments' => 0, 'views' => 0], $daily['series'][6]);
+        $this->assertSame(['label' => '23 nov', 'title' => '23 nov 2026', 'posts' => 1, 'comments' => 0, 'views' => 0, 'reactions' => 0], $daily['series'][6]);
 
         $weekly = $this->metrics($user, ['from' => '2026-10-01', 'to' => '2026-11-26']); // 57 giorni
         $this->assertSame('week', $weekly['granularity']);
@@ -123,18 +122,33 @@ class DashboardMetricsTest extends TestCase
         $this->assertSame(['Dic 25', 'Gen 26'], array_column(array_slice($multiYear['series'], 0, 2), 'label'));
     }
 
-    public function test_newsletter_opens_are_counted_for_the_newsletter_channel(): void
+    public function test_newsletter_smtp_is_compared_like_a_social_channel(): void
     {
         $admin = User::factory()->create(['parent_id' => null]);
         $user = User::factory()->create(['parent_id' => $admin->id]);
-        $post = $this->published($user, ['newsletter' => 'smtp-1']);
-        $contact = Contact::factory()->create(['user_id' => $user->id]);
-        EmailSend::factory()->create(['post_id' => $post->id, 'contact_id' => $contact->id,
-            'status' => 'opened', 'opened_at' => now()->subDay()]);
+        // Conteggi per stato scritti dal worker in channels.newsletter.stats:
+        // inviate = somma (9), aperte = opened + clicked (3), rimbalzate 1.
+        Post::factory()->create([
+            'user_id' => $user->id,
+            'created_by_user_id' => $user->id,
+            'published' => '1',
+            'published_at' => now()->subDays(5),
+            'channels' => ['newsletter' => ['on' => true, 'id' => 'smtp-1', 'provider' => 'smtp_custom',
+                'stats' => ['sent' => 5, 'opened' => 2, 'clicked' => 1, 'bounced' => 1]]],
+        ]);
+        Contact::factory()->count(2)->create(['user_id' => $user->id, 'status' => 'active']);
+        Contact::factory()->create(['user_id' => $user->id, 'status' => 'unsubscribed', 'unsubscribed_at' => now()->subDays(2)]);
 
-        $newsletter = collect($this->metrics($user)['channels'])->firstWhere('id', 'newsletter');
+        $m = $this->metrics($user);
+        $newsletter = collect($m['channels'])->firstWhere('id', 'newsletter');
 
-        $this->assertSame(1, $newsletter['opens']);
+        $this->assertSame(3, $newsletter['views']);   // email aperte
+        $this->assertSame(8, $newsletter['reach']);   // email consegnate (9 − 1)
+        $this->assertNull($newsletter['reactions']);
+        $this->assertSame(2, $newsletter['followers']); // contatti attivi
+        $this->assertSame(1, $newsletter['followers_delta']); // 2 iscritti nel periodo − 1 disiscritto
+        $this->assertSame(3, $m['stats']['views']['value']); // la newsletter entra nei totali
+        $this->assertSame(2, $m['stats']['followers']['value']);
     }
 
     public function test_metrics_respect_visibility(): void
