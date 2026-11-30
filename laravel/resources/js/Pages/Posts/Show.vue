@@ -62,19 +62,46 @@ function formatDate(value) {
 // post.maxAttempts, poi si ferma: "Riprova" azzera il conteggio.
 const channelErrors = computed(() => props.post.channelErrors ?? []);
 
-// Risultati complessivi: per ora l'unica fonte reale oltre ai commenti è la
-// newsletter smtp_custom (pixel + email_sends). Views = email aperte, persone
-// raggiunte = email consegnate (inviate − rimbalzate). Mailchimp/Brevo e social
-// restano N/D finché non arrivano i report/insights (fase F); se il post ha
-// anche canali social la cifra è parziale e lo diciamo.
+// Risultati complessivi = somma dei canali che hanno il dato:
+// - social: insights della piattaforma (post.insightsByChannel, worker insights_get);
+// - newsletter smtp_custom (pixel + email_sends): views = email aperte, persone
+//   raggiunte = email consegnate (inviate − rimbalzate).
+// Mailchimp/Brevo e WordPress non hanno dati. null = nessun canale ha il dato (N/D).
+// Persone raggiunte è una somma per canale: chi ha visto il post su due canali conta due volte.
+const SOCIAL = ['facebook', 'instagram', 'linkedin'];
 const nlStats = computed(() => {
     const nl = props.post.newsletter;
     return nl && !nl.campaign ? nl : null;
 });
-const kpiViews = computed(() => nlStats.value?.opened ?? null);
-const kpiReach = computed(() => (nlStats.value ? Math.max(0, nlStats.value.sent - nlStats.value.bounced) : null));
-const kpiPartial = computed(() => nlStats.value !== null && props.post.channels.some((c) => c !== 'newsletter'));
-const kpiNote = computed(() => (kpiPartial.value ? 'Solo newsletter: i dati dei social non sono ancora disponibili.' : 'Dalla newsletter.'));
+const socialInsights = computed(() => props.post.channels
+    .filter((c) => SOCIAL.includes(c))
+    .map((c) => props.post.insightsByChannel?.[c])
+    .filter(Boolean));
+function sumOf(values) {
+    const known = values.filter((v) => v !== null && v !== undefined);
+    return known.length ? known.reduce((a, b) => a + b, 0) : null;
+}
+const kpiViews = computed(() => sumOf([...socialInsights.value.map((i) => i.views), nlStats.value?.opened]));
+const kpiReach = computed(() => sumOf([
+    ...socialInsights.value.map((i) => i.reach),
+    nlStats.value ? Math.max(0, nlStats.value.sent - nlStats.value.bounced) : null,
+]));
+const kpiReactions = computed(() => sumOf(socialInsights.value.map((i) => i.reactions)));
+const kpiShares = computed(() => sumOf(socialInsights.value.map((i) => i.shares)));
+const kpiSaves = computed(() => sumOf(socialInsights.value.map((i) => i.saves)));
+// Commenti: per ogni social il conteggio della piattaforma se letto, altrimenti
+// quelli raccolti dal monitoraggio.
+const kpiComments = computed(() => props.post.channels
+    .filter((c) => c !== 'newsletter' && c !== 'wordpress')
+    .reduce((tot, c) => tot + (props.post.insightsByChannel?.[c]?.comments ?? props.post.commentsByChannel[c] ?? 0), 0));
+// Da dove vengono views/persone raggiunte: sotto il numero e nel tooltip.
+const kpiSource = computed(() => {
+    const social = socialInsights.value.some((i) => i.views !== null);
+    const nl = nlStats.value !== null;
+    if (social && nl) return { note: 'social + newsletter', title: 'Somma di social e newsletter (email aperte / consegnate).' };
+    if (nl) return { note: 'solo newsletter', title: 'Dalla newsletter: email aperte / consegnate.' };
+    return { note: 'dai social', title: 'Somma dei canali social: chi vede il post su più canali conta più volte.' };
+});
 const retrying = ref(false);
 
 function retry() {
@@ -219,29 +246,30 @@ function confirmDelete() {
                 <div>
                     <div class="ps-hero__kpi-title">Risultati complessivi</div>
                     <div class="ps-kpi-grid">
-                        <div class="ps-kpi" :title="kpiViews !== null ? `Email aperte. ${kpiNote}` : null">
+                        <div class="ps-kpi" :title="kpiViews !== null ? kpiSource.title : null">
                             <div class="ps-kpi__lab"><Icon name="eye" :size="12" /> Views</div>
                             <div v-if="kpiViews === null" class="ps-kpi__val is-nd">N/D</div>
                             <template v-else>
                                 <div class="ps-kpi__val">{{ kpiViews.toLocaleString('it-IT') }}</div>
-                                <div class="ps-kpi__note">{{ kpiPartial ? 'solo newsletter' : 'email aperte' }}</div>
+                                <div class="ps-kpi__note">{{ kpiSource.note }}</div>
                             </template>
                         </div>
-                        <div class="ps-kpi" :title="kpiReach !== null ? `Email consegnate. ${kpiNote}` : null">
+                        <div class="ps-kpi" :title="kpiReach !== null ? kpiSource.title : null">
                             <div class="ps-kpi__lab"><Icon name="users" :size="12" /> Persone raggiunte</div>
                             <div v-if="kpiReach === null" class="ps-kpi__val is-nd">N/D</div>
                             <template v-else>
                                 <div class="ps-kpi__val">{{ kpiReach.toLocaleString('it-IT') }}</div>
-                                <div class="ps-kpi__note">{{ kpiPartial ? 'solo newsletter' : 'email consegnate' }}</div>
+                                <div class="ps-kpi__note">{{ kpiSource.note }}</div>
                             </template>
                         </div>
                         <div class="ps-kpi">
                             <div class="ps-kpi__lab">Reazioni</div>
-                            <div class="ps-kpi__val is-nd">N/D</div>
+                            <div v-if="kpiReactions === null" class="ps-kpi__val is-nd">N/D</div>
+                            <div v-else class="ps-kpi__val">{{ kpiReactions.toLocaleString('it-IT') }}</div>
                         </div>
                         <div class="ps-kpi">
                             <div class="ps-kpi__lab"><Icon name="chat" :size="12" /> Commenti</div>
-                            <div class="ps-kpi__val">{{ post.commentsTotal.toLocaleString('it-IT') }}</div>
+                            <div class="ps-kpi__val">{{ kpiComments.toLocaleString('it-IT') }}</div>
                         </div>
                     </div>
                 </div>
@@ -249,11 +277,11 @@ function confirmDelete() {
                 <div class="ps-hero__sub-row">
                     <div>
                         <div class="ps-hero__sub-lab">Condivisioni</div>
-                        <div class="ps-hero__sub-val is-nd">N/D</div>
+                        <div class="ps-hero__sub-val" :class="{ 'is-nd': kpiShares === null }">{{ kpiShares?.toLocaleString('it-IT') ?? 'N/D' }}</div>
                     </div>
                     <div>
                         <div class="ps-hero__sub-lab">Salvataggi</div>
-                        <div class="ps-hero__sub-val is-nd">N/D</div>
+                        <div class="ps-hero__sub-val" :class="{ 'is-nd': kpiSaves === null }">{{ kpiSaves?.toLocaleString('it-IT') ?? 'N/D' }}</div>
                     </div>
                     <div>
                         <div class="ps-hero__sub-lab">{{ unitTitle }} AI usati</div>
@@ -278,6 +306,7 @@ function confirmDelete() {
                 :comments-count="post.commentsByChannel[id] ?? 0"
                 :edit="post.channelEdit?.[id]"
                 :newsletter="id === 'newsletter' ? post.newsletter : null"
+                :insights="post.insightsByChannel?.[id] ?? null"
                 @edit="openEdit(id)"
             />
         </div>

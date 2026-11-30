@@ -15,6 +15,10 @@ const props = defineProps({
     edit: { type: Object, default: null },
     // Solo canale newsletter: Post::newsletterProgress() (null se non uscita).
     newsletter: { type: Object, default: null },
+    // Solo social: post.insightsByChannel[canale] (worker insights_get) —
+    // { views, reach, reactions, comments, shares, saves, clicks, fetched_at },
+    // null = non ancora letto. Un campo null = la piattaforma non lo fornisce.
+    insights: { type: Object, default: null },
 });
 
 const emit = defineEmits(['edit']);
@@ -37,9 +41,12 @@ const lockedReason = computed(() => (
     props.edit?.editable ? null : (NOT_EDITABLE[props.channelId] ?? 'Non ancora pubblicato su questo canale.')
 ));
 
+const SOCIAL = ['facebook', 'instagram', 'linkedin'];
 const fmt = (n) => (n === null || n === undefined ? null : n.toLocaleString('it-IT'));
 
-// Social: solo i commenti sono reali, il resto arriva con gli insights (fase F).
+// Social: insights della piattaforma; commenti dalla piattaforma se letti,
+// altrimenti quelli raccolti dal monitoraggio. LinkedIn non dà i salvataggi
+// ma i click: al loro posto. WordPress: nessuna statistica, tutto N/D.
 // Newsletter smtp_custom: numeri da channels.newsletter (stats + recipients).
 // Mailchimp/Brevo: nessun dato salvato, tutto N/D.
 const metrics = computed(() => {
@@ -56,13 +63,16 @@ const metrics = computed(() => {
             { lab: 'Rimbalzate', val: smtp ? fmt(nl.bounced) : null },
         ];
     }
+    const i = props.insights ?? {};
     return [
-        { lab: 'Views', val: null },
-        { lab: 'Reach', val: null },
-        { lab: 'Reazioni', val: null },
-        { lab: 'Commenti', val: fmt(props.commentsCount) },
-        { lab: 'Condivisioni', val: null },
-        { lab: 'Salvataggi', val: null },
+        { lab: 'Views', val: fmt(i.views) },
+        { lab: 'Raggiunti', val: fmt(i.reach), title: 'Persone che hanno visto il post' },
+        { lab: props.channelId === 'instagram' ? 'Mi piace' : 'Reazioni', val: fmt(i.reactions) },
+        { lab: 'Commenti', val: fmt(i.comments ?? props.commentsCount) },
+        { lab: 'Condivisioni', val: fmt(i.shares) },
+        props.channelId === 'linkedin'
+            ? { lab: 'Click', val: fmt(i.clicks) }
+            : { lab: 'Salvataggi', val: fmt(i.saves) },
     ];
 });
 
@@ -76,6 +86,11 @@ const foot = computed(() => {
     if (nl && !nl.campaign) {
         if (!nl.sending) return 'Invio completato';
         return nl.total !== null ? `Invio in corso · ${fmt(nl.sent)} di ${fmt(nl.total)}` : 'Invio in corso';
+    }
+    if (SOCIAL.includes(props.channelId)) {
+        return props.insights?.fetched_at
+            ? `Dati della piattaforma aggiornati il ${formatDate(props.insights.fetched_at)}`
+            : 'Dati della piattaforma in arrivo: si aggiornano nel corso della giornata';
     }
     return 'Andamento non disponibile';
 });
@@ -106,7 +121,7 @@ function formatDate(value) {
         </div>
 
         <div class="ps-ch-card__metrics">
-            <div v-for="m in metrics" :key="m.lab" class="ps-ch-card__metric">
+            <div v-for="m in metrics" :key="m.lab" class="ps-ch-card__metric" :title="m.title ?? null">
                 <div class="ps-ch-card__metric-lab">{{ m.lab }}</div>
                 <div class="ps-ch-card__metric-val" :class="{ 'is-nd': m.val === null }">
                     {{ m.val ?? 'N/D' }}
