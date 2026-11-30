@@ -5,6 +5,8 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+## [2.6.2] — 2026-11-30
+
 ### Miglioramenti
 - Nella lista post la colonna «Attività» mostra anche visualizzazioni e persone raggiunte su Facebook, Instagram e LinkedIn (dettaglio passando sopra la cella); negli ultimi post della dashboard le visualizzazioni sono nella stessa colonna.
 - In dashboard la tabella «Metriche per canale» mette tutti i canali a confronto sugli stessi indicatori, reazioni comprese. La newsletter conta come un canale: email aperte come visualizzazioni, email consegnate come persone raggiunte, contatti attivi come follower; entra anche nei totali in alto.
