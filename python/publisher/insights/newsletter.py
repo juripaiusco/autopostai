@@ -3,8 +3,7 @@
 Stessa lettura della newsletter SMTP: visualizzazioni = aperture uniche (una
 per destinatario), raggiunti = email consegnate, click = persone che hanno
 cliccato. Reazioni, commenti, condivisioni, salvataggi: non esistono (None).
-Campi verificati sul report Mailchimp reale il 30/11/2026; Brevo da
-documentazione (verifica in beta: in locale l'IP non e' autorizzato).
+Campi verificati sui report reali di Mailchimp e Brevo (sonda 30/11/2026).
 
 Aperture: includono quelle automatiche di Apple Mail Privacy, come nei pannelli
 dei provider. Mailchimp le espone anche escluse (`proxy_excluded_unique_opens`):

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from publisher import config
 from publisher.db.engine import get_engine
 from publisher.tasks import followers_get
-from publisher.tasks.followers_get import _is_due, connected_channels, newsletter_provider
+from publisher.tasks.followers_get import _is_due, connected_channels, newsletter_list, newsletter_provider
 
 
 def _account(**kw):
@@ -84,3 +84,13 @@ def test_newsletter_followers_only_for_mailchimp_or_brevo_with_list():
     assert connected_channels(_account(channels=on)) == []
     # Precedenza come Settings::newsletterProvider(): Mailchimp prima di Brevo.
     assert newsletter_provider({"nl_mailchimp_api": "a", "nl_mailchimp_list_id": "L", "nl_brevo_api": "b", "nl_brevo_list_id": "1"}) == "mailchimp"
+
+
+def test_newsletter_list_falls_back_to_the_last_one_used():
+    on = json.dumps({"newsletter": {"on": True}})
+    # Brevo reale al 30/11: nessuna lista nei settings, la 2 scelta sul post.
+    acct = _account(channels=on, nl_brevo_api="k", nl_brevo_list_id=None, nl_last_list_id="2")
+    assert connected_channels(acct) == ["newsletter"]
+    assert newsletter_list(acct, "brevo") == "2"
+    # La predefinita dei settings, se c'è, vince.
+    assert newsletter_list(_account(nl_brevo_list_id="5", nl_last_list_id="2"), "brevo") == "5"

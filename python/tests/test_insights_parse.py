@@ -122,8 +122,9 @@ def test_mailchimp_unique_opens_delivered_and_clicking_people():
 
 
 def test_brevo_global_stats():
-    # Forma da documentazione Brevo (globalStats); da riverificare in beta.
-    stats = {"uniqueClicks": 30, "clickers": 22, "delivered": 1500, "sent": 1520, "uniqueViews": 410, "viewed": 700}
+    # Forma reale di globalStats (sonda 30/11/2026), valori di esempio.
+    stats = {"uniqueClicks": 30, "clickers": 22, "delivered": 1500, "sent": 1520, "uniqueViews": 410, "viewed": 700,
+             "appleMppOpens": 120}
     m = newsletter.parse_brevo(stats)
     assert (m["views"], m["reach"], m["clicks"]) == (410, 1500, 22)
     assert m["reactions"] is None

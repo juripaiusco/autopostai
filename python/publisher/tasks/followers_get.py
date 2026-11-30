@@ -90,22 +90,30 @@ def connected_channels(account: dict) -> list[str]:
 
 
 def newsletter_provider(account: dict) -> str | None:
-    """Provider dell'account con chiave e lista predefinita, stessa precedenza di
-    Settings::newsletterProvider() (Mailchimp > Brevo > SMTP). None per SMTP o
+    """Provider dell'account con chiave e una lista da leggere, stessa precedenza
+    di Settings::newsletterProvider() (Mailchimp > Brevo > SMTP). None per SMTP o
     configurazione incompleta."""
     if account.get("nl_mailchimp_api"):
-        return "mailchimp" if account.get("nl_mailchimp_list_id") else None
+        return "mailchimp" if newsletter_list(account, "mailchimp") else None
     if account.get("nl_brevo_api"):
-        return "brevo" if account.get("nl_brevo_list_id") else None
+        return "brevo" if newsletter_list(account, "brevo") else None
     return None
+
+
+def newsletter_list(account: dict, provider: str) -> str | None:
+    """Lista predefinita dei settings; se manca (la lista si sceglie per post, es.
+    Brevo al 30/11) quella dell'ultima newsletter inviata dall'account."""
+    default = account.get("nl_mailchimp_list_id" if provider == "mailchimp" else "nl_brevo_list_id")
+    return default or account.get("nl_last_list_id") or None
 
 
 def fetch(account: dict, channel: str) -> int | None:
     if channel == "newsletter":
-        if newsletter_provider(account) == "mailchimp":
+        provider = newsletter_provider(account)
+        if provider == "mailchimp":
             client = Mailchimp(account["nl_mailchimp_api"], account["nl_mailchimp_datacenter"])
-            return client.list_members(account["nl_mailchimp_list_id"])
-        return Brevo(account["nl_brevo_api"]).list_subscribers(account["nl_brevo_list_id"])
+            return client.list_members(newsletter_list(account, "mailchimp"))
+        return Brevo(account["nl_brevo_api"]).list_subscribers(newsletter_list(account, "brevo"))
     if channel == "linkedin":
         return LinkedIn(token=account["linkedin_token"], company_id=account["linkedin_company_id"]).followers()
     meta = Meta(page_id=account["meta_page_id"], user_access_token=config.META_USER_ACCESS_TOKEN)

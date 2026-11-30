@@ -835,8 +835,22 @@ class FollowerRepository:
         self.conn = conn
 
     def accounts(self) -> list[dict]:
+        """Account con le connessioni dei canali. `nl_last_list_id` = lista usata
+        dall'ultima newsletter dell'account: ripiego per i follower Mailchimp/Brevo
+        quando nei settings non c'e' una lista predefinita (la si sceglie per post)."""
         users = config.table("users")
         settings = config.table("settings")
+        posts = config.table("posts")
+        last_list = f"""(
+                    SELECT NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.newsletter.list.id')), 'null'), '')
+                      FROM {posts} p
+                     WHERE p.user_id = u.id
+                       AND p.deleted_at IS NULL
+                       AND p.published_at IS NOT NULL
+                       AND NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.newsletter.list.id')), 'null'), '') IS NOT NULL
+                     ORDER BY p.published_at DESC
+                     LIMIT 1
+                )"""
         rows = self.conn.execute(
             text(
                 f"""
@@ -849,7 +863,8 @@ class FollowerRepository:
                         s.nl_mailchimp_datacenter AS nl_mailchimp_datacenter,
                         s.nl_mailchimp_list_id  AS nl_mailchimp_list_id,
                         s.nl_brevo_api          AS nl_brevo_api,
-                        s.nl_brevo_list_id      AS nl_brevo_list_id
+                        s.nl_brevo_list_id      AS nl_brevo_list_id,
+                        {last_list}             AS nl_last_list_id
                     FROM {users} u
                     INNER JOIN {settings} s ON s.user_id = u.id
                 ORDER BY u.id
