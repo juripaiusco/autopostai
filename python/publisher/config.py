@@ -67,7 +67,7 @@ OPENAI_MAX_RETRIES = int(_env("OPENAI_MAX_RETRIES", "1"))
 # (connessione, lettura) in secondi: la lettura e' per singola operazione di
 # socket, non il tempo totale, quindi basta anche per upload immagini.
 HTTP_TIMEOUT = (float(_env("HTTP_CONNECT_TIMEOUT", "10")), float(_env("HTTP_READ_TIMEOUT", "60")))
-META_API_BASE_URL = _env("META_API_BASE_URL", "https://graph.facebook.com/v21.0")
+META_API_BASE_URL = _env("META_API_BASE_URL", "https://graph.facebook.com/v26.0")
 # Token Meta GLOBALE (non per-account): un'unica app Meta gestita dall'admin,
 # condivisa alle pagine via Business Manager. Da qui si ricava il page access
 # token per ogni meta_page_id. Vive in python/.env (gitignored), come v1.
