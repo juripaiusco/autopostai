@@ -133,3 +133,37 @@ def test_brevo_global_stats():
 def test_newsletter_missing_fields_stay_none():
     assert set(newsletter.parse_mailchimp({}).values()) == {None}
     assert set(newsletter.parse_brevo({}).values()) == {None}
+
+
+# GA4 runReport senza dimensioni (sonda 30/11/2026, articolo su www.solutionnow.it).
+GA4_REPORT = {
+    "metricHeaders": [
+        {"name": "screenPageViews", "type": "TYPE_INTEGER"},
+        {"name": "totalUsers", "type": "TYPE_INTEGER"},
+    ],
+    "rows": [{"metricValues": [{"value": "11"}, {"value": "6"}]}],
+    "rowCount": 1,
+}
+
+
+def test_ga4_page_views_and_unique_users():
+    from publisher.insights.wordpress import parse_ga4
+
+    m = parse_ga4(GA4_REPORT)
+    assert m["views"] == 11 and m["reach"] == 6
+    assert m["reactions"] is None and m["clicks"] is None
+
+
+def test_ga4_no_rows_means_zero_visits():
+    from publisher.insights.wordpress import parse_ga4
+
+    m = parse_ga4({"rowCount": 0})
+    assert m["views"] == 0 and m["reach"] == 0
+
+
+def test_ga4_page_filter_covers_trailing_slash_and_ignores_query():
+    from publisher.insights.wordpress import page_filter
+
+    url = "https://WWW.Example.it/la-transizione-digitale/?utm_source=fb#top"
+    assert page_filter(url) == ("www.example.it", ["/la-transizione-digitale", "/la-transizione-digitale/"])
+    assert page_filter("https://example.it") == ("example.it", ["/"])

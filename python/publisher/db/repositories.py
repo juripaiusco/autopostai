@@ -724,9 +724,11 @@ class InsightRepository:
     e' piu' vecchia dell'intervallo previsto per l'eta' del post (6h / 24h / 72h),
     oppure il post ha passato INSIGHTS_FINAL_AFTER_DAYS e manca l'ultima lettura.
     Newsletter: solo le campagne Mailchimp/Brevo (l'SMTP ha i conteggi nel post).
+    WordPress: solo se l'account ha la proprieta' GA4 e il service account e'
+    configurato (config.GA4_SERVICE_ACCOUNT_FILE), altrimenti non si legge.
     """
 
-    CHANNELS = ("facebook", "instagram", "linkedin", "newsletter")
+    CHANNELS = ("facebook", "instagram", "linkedin", "newsletter", "wordpress")
 
     def __init__(self, conn: Connection):
         self.conn = conn
@@ -751,16 +753,17 @@ class InsightRepository:
             "limit": limit,
         }
 
+        channels = [c for c in self.CHANNELS if c != "wordpress" or config.GA4_SERVICE_ACCOUNT_FILE]
         selects = []
-        for ch in self.CHANNELS:
+        for ch in channels:
             # JSON null / stringa vuota contano come "nessun id remoto".
             remote_id = f"NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.{ch}.id')), 'null'), '')"
             # Newsletter SMTP esclusa: i suoi numeri sono gia' nel post. Righe vecchie
             # senza provider ammesse: il fetcher lo risolve dalle chiavi dei settings.
-            extra = (
-                "AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.newsletter.provider')), '') <> 'smtp_custom'"
-                if ch == "newsletter" else ""
-            )
+            extra = {
+                "newsletter": "AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.newsletter.provider')), '') <> 'smtp_custom'",
+                "wordpress": "AND NULLIF(s.ga4_property_id, '') IS NOT NULL",
+            }.get(ch, "")
             selects.append(
                 f"""
                 SELECT  p.id                    AS id,
@@ -774,7 +777,8 @@ class InsightRepository:
                         p.channels              AS channels,
                         s.nl_mailchimp_api      AS nl_mailchimp_api,
                         s.nl_mailchimp_datacenter AS nl_mailchimp_datacenter,
-                        s.nl_brevo_api          AS nl_brevo_api
+                        s.nl_brevo_api          AS nl_brevo_api,
+                        s.ga4_property_id       AS ga4_property_id
                     FROM {posts} p
                     INNER JOIN {settings} s ON s.user_id = p.user_id
                     LEFT JOIN {insights} pi ON pi.post_id = p.id AND pi.channel = '{ch}'

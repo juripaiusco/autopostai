@@ -76,7 +76,7 @@ def test_reads_new_posts_then_waits_for_the_next_slot(conn):
             "facebook": {"on": True, "id": f"dry-{uuid.uuid4()}"},
             "instagram": {"on": True, "id": None},  # mai uscito: non si legge
             "linkedin": {"on": True, "id": "urn:li:share:1"},
-            "wordpress": {"on": True, "id": 5},  # non social: non si legge
+            "wordpress": {"on": True, "id": 5},  # senza proprieta' GA4: non si legge
         },
     )
 
@@ -144,4 +144,30 @@ def test_reads_newsletter_campaigns_but_not_smtp(conn):
 
     insights_get.run(conn)
     row = _rows(conn, campaign)["newsletter"]
+    assert row["views"] > 0 and row["saves"] is None
+
+
+@pytest.mark.skipif(not config.DRY_RUN, reason="richiede PUBLISHER_DRY_RUN=1")
+def test_reads_wordpress_only_with_ga4_property_and_service_account(conn, monkeypatch):
+    now = datetime.now(config.LOCAL_TIMEZONE).replace(tzinfo=None)
+    user_id = _user(conn)
+    post_id = _seed_post(conn, user_id, _fmt(now - timedelta(hours=3)),
+                         {"wordpress": {"on": True, "id": 4660, "url": "https://www.example.it/articolo/"}})
+
+    def due_channels():
+        return {r["channel"] for r in InsightRepository(conn).due(now, 100) if r["id"] == post_id}
+
+    monkeypatch.setattr(config, "GA4_SERVICE_ACCOUNT_FILE", "/app/secrets/ga4-key.json")
+    conn.execute(text("UPDATE settings SET ga4_property_id = NULL WHERE user_id = :u"), {"u": user_id})
+    assert due_channels() == set()  # account senza proprieta' GA4
+
+    conn.execute(text("UPDATE settings SET ga4_property_id = '386884164' WHERE user_id = :u"), {"u": user_id})
+    assert due_channels() == {"wordpress"}
+
+    monkeypatch.setattr(config, "GA4_SERVICE_ACCOUNT_FILE", None)
+    assert due_channels() == set()  # service account non configurato sul server
+
+    monkeypatch.setattr(config, "GA4_SERVICE_ACCOUNT_FILE", "/app/secrets/ga4-key.json")
+    insights_get.run(conn)
+    row = _rows(conn, post_id)["wordpress"]
     assert row["views"] > 0 and row["saves"] is None

@@ -13,3 +13,5 @@ pytz==2024.2
 Markdown==3.7
 tiktoken==0.8.0
 pillow==11.0.0
+# Token del service account Google (insights GA4 degli articoli WordPress).
+google-auth==2.40.3

@@ -1,4 +1,4 @@
-"""Task: legge gli insights dei post pubblicati su Facebook, Instagram, LinkedIn.
+"""Task: legge gli insights dei post pubblicati (social, campagne newsletter, WordPress/GA4).
 
 Sotto-piano F (dashboard fase 2). A ogni giro legge al massimo
 INSIGHTS_BATCH_SIZE coppie post/canale scelte da InsightRepository.due (mai lette

@@ -79,6 +79,12 @@ LINKEDIN_REST_URL = _env("LINKEDIN_REST_URL", "https://api.linkedin.com/rest")
 LINKEDIN_API_VERSION = _env("LINKEDIN_API_VERSION", "202611")
 MAILCHIMP_BASE_URL = _env("MAILCHIMP_BASE_URL", "https://[DATACENTER].api.mailchimp.com/3.0")
 BREVO_BASE_URL = _env("BREVO_BASE_URL", "https://api.brevo.com/v3")
+# Google Analytics 4 (insights degli articoli WordPress): un solo service account
+# FaPer3, che ogni cliente aggiunge come Visualizzatore della propria proprieta'
+# (settings.ga4_property_id). Percorso del file JSON della chiave, fuori dal repo;
+# assente = gli articoli WordPress non si leggono.
+GA4_SERVICE_ACCOUNT_FILE = _env("GA4_SERVICE_ACCOUNT_FILE")
+GA4_DATA_API_URL = _env("GA4_DATA_API_URL", "https://analyticsdata.googleapis.com/v1beta")
 
 # --- Tunable (ex magic-number sparsi in v1) --------------------------------
 # Tentativi di pubblicazione per canale prima di fermarsi (posts_send): oltre,
