@@ -143,6 +143,21 @@ class LinkedIn:
         resp.raise_for_status()
         return resp.json()
 
+    def followers(self) -> int | None:
+        """Follower della pagina aziendale. Sulle API /rest/ il valore valido e'
+        COMPANY_FOLLOWED_BY_MEMBER (COMPANY_FOLLOWED_BY_COMPANY da' 400)."""
+        org = quote(f"urn:li:organization:{self.company_id}", safe="")
+        resp = http.get(
+            f"{config.LINKEDIN_REST_URL}/networkSizes/{org}?edgeType=COMPANY_FOLLOWED_BY_MEMBER",
+            headers={
+                "Authorization": f"Bearer {self.token}",
+                "LinkedIn-Version": config.LINKEDIN_API_VERSION,
+                "X-Restli-Protocol-Version": "2.0.0",
+            },
+        )
+        resp.raise_for_status()
+        return resp.json().get("firstDegreeSize")
+
     def get_author(self, actor_urn: str) -> tuple[str | None, str | None]:
         person_id = actor_urn.split(":")[-1]
         resp = http.get(

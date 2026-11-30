@@ -810,3 +810,55 @@ class InsightRepository:
             ),
             {"post_id": post_id, "channel": channel, "now": now, "final": 1 if final else 0, **values},
         )
+
+
+class FollowerRepository:
+    """Follower per account e canale, una riga al giorno (follower_snapshots).
+
+    followers NULL = lettura del giorno fallita: si riprova dopo
+    FOLLOWERS_RETRY_MINUTES. Una riga con un valore chiude il giorno.
+    """
+
+    def __init__(self, conn: Connection):
+        self.conn = conn
+
+    def accounts(self) -> list[dict]:
+        users = config.table("users")
+        settings = config.table("settings")
+        rows = self.conn.execute(
+            text(
+                f"""
+                SELECT  u.id                    AS user_id,
+                        u.channels              AS channels,
+                        s.meta_page_id          AS meta_page_id,
+                        s.linkedin_company_id   AS linkedin_company_id,
+                        s.linkedin_token        AS linkedin_token
+                    FROM {users} u
+                    INNER JOIN {settings} s ON s.user_id = u.id
+                ORDER BY u.id
+                """
+            )
+        ).mappings().all()
+        return [dict(r) for r in rows]
+
+    def today(self, day: str) -> dict:
+        """{(user_id, channel): (followers, updated_at)} delle righe del giorno."""
+        snapshots = config.table("follower_snapshots")
+        rows = self.conn.execute(
+            text(f"SELECT user_id, channel, followers, updated_at FROM {snapshots} WHERE date = :day"),
+            {"day": day},
+        ).mappings().all()
+        return {(r["user_id"], r["channel"]): (r["followers"], r["updated_at"]) for r in rows}
+
+    def save(self, user_id: int, channel: str, day: str, followers: int | None, now: str) -> None:
+        snapshots = config.table("follower_snapshots")
+        self.conn.execute(
+            text(
+                f"""
+                INSERT INTO {snapshots} (user_id, channel, date, followers, created_at, updated_at)
+                VALUES (:user_id, :channel, :day, :followers, :now, :now)
+                ON DUPLICATE KEY UPDATE followers = VALUES(followers), updated_at = VALUES(updated_at)
+                """
+            ),
+            {"user_id": user_id, "channel": channel, "day": day, "followers": followers, "now": now},
+        )

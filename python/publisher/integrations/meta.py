@@ -215,6 +215,27 @@ class Meta:
         resp.raise_for_status()
         return resp.json()
 
+    def fb_followers(self) -> int | None:
+        resp = http.get(
+            f"{self.base_url}/{self.page_id}",
+            params={"fields": "followers_count"},
+            headers=_bearer(self.page_access_token()),
+        )
+        resp.raise_for_status()
+        return resp.json().get("followers_count")
+
+    def ig_followers(self) -> int | None:
+        ig_user_id = self.instagram_account_id()
+        if not ig_user_id:
+            raise RuntimeError("nessun account Instagram collegato alla pagina")
+        resp = http.get(
+            f"{self.base_url}/{ig_user_id}",
+            params={"fields": "followers_count"},
+            headers=_bearer(self.user_access_token),
+        )
+        resp.raise_for_status()
+        return resp.json().get("followers_count")
+
     def ig_reply_comment(self, comment_id: str, message: str) -> str | None:
         resp = http.post(
             f"{self.base_url}/{comment_id}/replies",

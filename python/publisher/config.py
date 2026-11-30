@@ -105,6 +105,10 @@ NEWSLETTER_SMTP_BATCH_SIZE = 4
 INSIGHTS_FINAL_AFTER_DAYS = 30
 INSIGHTS_BACKFILL_DAYS = 90
 INSIGHTS_BATCH_SIZE = 20
+# Follower per account (followers_get): una lettura riuscita al giorno per canale;
+# se fallisce si riprova dopo FOLLOWERS_RETRY_MINUTES. Coppie account/canale per giro.
+FOLLOWERS_BATCH_SIZE = 20
+FOLLOWERS_RETRY_MINUTES = 60
 
 # --- Modalita' -------------------------------------------------------------
 # DRY_RUN: esegue tutta l'orchestrazione (query, parsing channels, scrittura DB,

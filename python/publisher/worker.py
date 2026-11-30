@@ -22,6 +22,7 @@ from publisher import cli_output, config
 from publisher.db.engine import checkpoint, connection, run_lock
 from publisher.tasks import (
     comments_get,
+    followers_get,
     insights_get,
     newsletter_send,
     posts_delete,
@@ -37,6 +38,7 @@ TASKS = [
     ("newsletter_send", newsletter_send.run),
     ("comments_get", comments_get.run),
     ("insights_get", insights_get.run),
+    ("followers_get", followers_get.run),
     ("reply_send", reply_send.run),
     ("task_complete", task_complete.run),
     ("posts_update", posts_update.run),
