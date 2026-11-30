@@ -73,6 +73,10 @@ META_API_BASE_URL = _env("META_API_BASE_URL", "https://graph.facebook.com/v26.0"
 # token per ogni meta_page_id. Vive in python/.env (gitignored), come v1.
 META_USER_ACCESS_TOKEN = _env("META_USER_ACCESS_TOKEN")
 LINKEDIN_BASE_URL = _env("LINKEDIN_BASE_URL", "https://api.linkedin.com/v2")
+# API LinkedIn versionate (/rest/): servono per le statistiche dei post. La
+# versione (YYYYMM) resta supportata circa un anno: aggiornarla per tempo.
+LINKEDIN_REST_URL = _env("LINKEDIN_REST_URL", "https://api.linkedin.com/rest")
+LINKEDIN_API_VERSION = _env("LINKEDIN_API_VERSION", "202611")
 MAILCHIMP_BASE_URL = _env("MAILCHIMP_BASE_URL", "https://[DATACENTER].api.mailchimp.com/3.0")
 BREVO_BASE_URL = _env("BREVO_BASE_URL", "https://api.brevo.com/v3")
 
@@ -93,6 +97,14 @@ REPLY_SEND_BATCH_SIZE = 20
 # Newsletter smtp_custom: throttling 20 contatti/5 minuti per account, spalmato
 # sul tick da 1 minuto del worker (20/5 = 4 per tick, publisher/tasks/newsletter_send.py).
 NEWSLETTER_SMTP_BATCH_SIZE = 4
+# Insights dei post (insights_get): letture via via piu' rade con l'eta' del post
+# (<48h ogni 6h, <7gg ogni 24h, poi ogni 72h); oltre INSIGHTS_FINAL_AFTER_DAYS
+# un'ultima lettura e il canale non si legge piu' (final=1). I post pubblicati
+# prima di INSIGHTS_BACKFILL_DAYS non si leggono mai (all'attivazione si recuperano
+# solo gli ultimi mesi). Coppie post/canale lette a ogni giro.
+INSIGHTS_FINAL_AFTER_DAYS = 30
+INSIGHTS_BACKFILL_DAYS = 90
+INSIGHTS_BATCH_SIZE = 20
 
 # --- Modalita' -------------------------------------------------------------
 # DRY_RUN: esegue tutta l'orchestrazione (query, parsing channels, scrittura DB,

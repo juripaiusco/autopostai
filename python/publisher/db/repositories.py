@@ -6,6 +6,7 @@ query vive in un posto solo e i valori passano come bind param `:nome`.
 """
 
 import json
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import text
@@ -712,3 +713,100 @@ class ContactRepository:
         ).mappings().all()
         counts = {r["status"]: r["n"] for r in rows}
         return {s: int(counts.get(s, 0)) for s in ("queued", "sent", "delivered", "opened", "clicked", "bounced")}
+
+
+class InsightRepository:
+    """Insights lifetime dei post per canale (post_insights, sotto-piano F).
+
+    Lo schema e' di Laravel (migration create_post_insights_and_follower_snapshots);
+    qui si sceglie cosa leggere e si salva. Una coppia post/canale e' "da leggere"
+    se il canale ha un id remoto e: non e' mai stata letta, oppure l'ultima lettura
+    e' piu' vecchia dell'intervallo previsto per l'eta' del post (6h / 24h / 72h),
+    oppure il post ha passato INSIGHTS_FINAL_AFTER_DAYS e manca l'ultima lettura.
+    """
+
+    CHANNELS = ("facebook", "instagram", "linkedin")
+
+    def __init__(self, conn: Connection):
+        self.conn = conn
+
+    def due(self, now: datetime, limit: int) -> list[dict]:
+        posts = config.table("posts")
+        settings = config.table("settings")
+        insights = config.table("post_insights")
+
+        def ago(**delta) -> str:
+            return (now - timedelta(**delta)).strftime("%Y-%m-%d %H:%M:%S")
+
+        params = {
+            "now": ago(),
+            "backfill_from": ago(days=config.INSIGHTS_BACKFILL_DAYS),
+            "final_before": ago(days=config.INSIGHTS_FINAL_AFTER_DAYS),
+            "age_48h": ago(hours=48),
+            "age_7d": ago(days=7),
+            "minus_6h": ago(hours=6),
+            "minus_24h": ago(hours=24),
+            "minus_72h": ago(hours=72),
+            "limit": limit,
+        }
+
+        selects = []
+        for ch in self.CHANNELS:
+            # JSON null / stringa vuota contano come "nessun id remoto".
+            remote_id = f"NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(p.channels, '$.{ch}.id')), 'null'), '')"
+            selects.append(
+                f"""
+                SELECT  p.id                    AS id,
+                        '{ch}'                  AS channel,
+                        {remote_id}             AS remote_id,
+                        p.published_at          AS published_at,
+                        pi.fetched_at           AS fetched_at,
+                        s.meta_page_id          AS meta_page_id,
+                        s.linkedin_company_id   AS linkedin_company_id,
+                        s.linkedin_token        AS linkedin_token
+                    FROM {posts} p
+                    INNER JOIN {settings} s ON s.user_id = p.user_id
+                    LEFT JOIN {insights} pi ON pi.post_id = p.id AND pi.channel = '{ch}'
+                WHERE p.deleted_at IS NULL
+                    AND p.published_at IS NOT NULL
+                    AND p.published_at <= :now
+                    AND p.published_at >= :backfill_from
+                    AND {remote_id} IS NOT NULL
+                    AND (
+                        pi.id IS NULL
+                        OR (pi.final = 0 AND p.published_at <= :final_before)
+                        OR (pi.final = 0 AND pi.fetched_at <= CASE
+                                WHEN p.published_at > :age_48h THEN :minus_6h
+                                WHEN p.published_at > :age_7d THEN :minus_24h
+                                ELSE :minus_72h
+                            END)
+                    )
+                """
+            )
+
+        # Prima le coppie mai lette, poi le letture piu' vecchie.
+        sql = " UNION ALL ".join(selects) + " ORDER BY fetched_at IS NOT NULL, fetched_at, id LIMIT :limit"
+        rows = self.conn.execute(text(sql), params).mappings().all()
+        return [dict(r) for r in rows]
+
+    def save(self, post_id: int, channel: str, metrics: dict | None, final: bool, now: str) -> None:
+        """Upsert della riga post/canale. `metrics=None` (lettura fallita): si
+        aggiorna solo fetched_at, cosi' il canale rientra nel giro col ritmo
+        normale invece di essere riletto a ogni minuto; i valori gia' salvati restano."""
+        insights = config.table("post_insights")
+        columns = ("views", "reach", "reactions", "comments", "shares", "saves", "clicks")
+        values = {c: (metrics or {}).get(c) for c in columns}
+        update_metrics = "".join(f"{c} = VALUES({c}), " for c in columns) if metrics is not None else ""
+        self.conn.execute(
+            text(
+                f"""
+                INSERT INTO {insights}
+                    (post_id, channel, {", ".join(columns)}, fetched_at, final, created_at, updated_at)
+                VALUES
+                    (:post_id, :channel, {", ".join(f":{c}" for c in columns)}, :now, :final, :now, :now)
+                ON DUPLICATE KEY UPDATE
+                    {update_metrics}fetched_at = VALUES(fetched_at), final = VALUES(final), updated_at = VALUES(updated_at)
+                """
+            ),
+            {"post_id": post_id, "channel": channel, "now": now, "final": 1 if final else 0, **values},
+        )

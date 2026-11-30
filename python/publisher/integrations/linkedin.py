@@ -122,6 +122,27 @@ class LinkedIn:
         )
         return resp.json()
 
+    # --- Insights (sotto-piano F) -----------------------------------------
+    def share_statistics(self, post_urn: str) -> dict:
+        """Statistiche lifetime di un post della pagina aziendale
+        (organizationalEntityShareStatistics, API versionate /rest/)."""
+        org = quote(f"urn:li:organization:{self.company_id}", safe="")
+        kind = "ugcPosts" if ":ugcPost:" in post_urn else "shares"
+        # Query costruita a mano: in Restli 2.0 le parentesi di List(...) non
+        # vanno codificate, i valori dentro si' (requests codificherebbe tutto).
+        resp = http.get(
+            f"{config.LINKEDIN_REST_URL}/organizationalEntityShareStatistics"
+            f"?q=organizationalEntity&organizationalEntity={org}"
+            f"&{kind}=List({quote(post_urn, safe='')})",
+            headers={
+                "Authorization": f"Bearer {self.token}",
+                "LinkedIn-Version": config.LINKEDIN_API_VERSION,
+                "X-Restli-Protocol-Version": "2.0.0",
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+
     def get_author(self, actor_urn: str) -> tuple[str | None, str | None]:
         person_id = actor_urn.split(":")[-1]
         resp = http.get(

@@ -184,6 +184,37 @@ class Meta:
         )
         return resp.json()
 
+    # --- Insights (sotto-piano F) ------------------------------------------
+    def fb_post_insights(self, post_id: str) -> tuple[dict, dict]:
+        """Insights lifetime + contatori di un post della pagina: (insights, campi).
+        `post_impressions*` sono ritirate da Meta (06/2026): si usano le "media view"."""
+        headers = _bearer(self.page_access_token())
+        insights = http.get(
+            f"{self.base_url}/{post_id}/insights",
+            params={"metric": "post_media_view,post_total_media_view_unique"},
+            headers=headers,
+        )
+        insights.raise_for_status()
+        fields = http.get(
+            f"{self.base_url}/{post_id}",
+            params={
+                "fields": "reactions.summary(total_count).limit(0),"
+                "comments.summary(total_count).limit(0),shares"
+            },
+            headers=headers,
+        )
+        fields.raise_for_status()
+        return insights.json(), fields.json()
+
+    def ig_media_insights(self, media_id: str) -> dict:
+        resp = http.get(
+            f"{self.base_url}/{media_id}/insights",
+            params={"metric": "views,reach,likes,comments,shares,saved"},
+            headers=_bearer(self.page_access_token()),
+        )
+        resp.raise_for_status()
+        return resp.json()
+
     def ig_reply_comment(self, comment_id: str, message: str) -> str | None:
         resp = http.post(
             f"{self.base_url}/{comment_id}/replies",
