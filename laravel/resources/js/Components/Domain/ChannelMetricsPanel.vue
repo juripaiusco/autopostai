@@ -4,11 +4,17 @@ import ChannelIcon from '@/Components/ChannelIcon.vue';
 import { CH_CONFIG } from '@/data/dashboardMock';
 
 // Pannello "Metriche per canale": barre pubblicazioni + tabella dettaglio.
-// data: [{ id, posts, comments, replies, opens }] da DashboardMetrics (opens
-// solo per newsletter: aperture SMTP tracciate dal pixel).
-const props = defineProps({ data: { type: Array, required: true } });
+// data: [{ id, posts, comments, replies, opens, views, reach, views_per_post,
+// followers, followers_delta }] da DashboardMetrics. opens solo per newsletter
+// (aperture SMTP); views/reach/follower dagli insights social, null = N/D.
+const props = defineProps({
+    data: { type: Array, required: true },
+    period: { type: String, default: '' },
+});
 
 const fmt = (n) => n.toLocaleString('it-IT');
+const SOCIAL = ['facebook', 'instagram', 'linkedin'];
+const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
 
 const maxPosts = computed(() => Math.max(...props.data.map((c) => c.posts)));
 
@@ -16,7 +22,6 @@ const rows = computed(() => props.data.map((c) => ({
     ...c,
     cfg: CH_CONFIG[c.id],
     pct: maxPosts.value > 0 ? (c.posts / maxPosts.value) * 100 : 0,
-    cpp: c.posts > 0 ? Math.round((c.comments / c.posts) * 10) / 10 : 0,
 })));
 </script>
 
@@ -24,7 +29,7 @@ const rows = computed(() => props.data.map((c) => ({
     <div class="card dash-card card-clip channel-metrics">
         <div class="channel-metrics__head">
             <div class="channel-metrics__title">Metriche per canale</div>
-            <div class="channel-metrics__sub">Pubblicazioni · commenti · risposte AI · commenti per post — ultimi 90 giorni</div>
+            <div class="channel-metrics__sub">Pubblicazioni · visualizzazioni · follower · commenti · risposte AI<template v-if="period"> — {{ period }}</template></div>
         </div>
 
         <div class="channel-metrics__body">
@@ -52,16 +57,43 @@ const rows = computed(() => props.data.map((c) => ({
                     <thead>
                         <tr>
                             <th>Canale</th>
+                            <th title="Visualizzazioni">Views</th>
+                            <th title="Persone raggiunte: somma per post, chi ha visto più post conta più volte">Raggiunti</th>
+                            <th>Views / post</th>
+                            <th title="Follower attuali e variazione nel periodo">Follower</th>
                             <th>Commenti</th>
-                            <th>Risposte AI</th>
-                            <th>Commenti / post</th>
+                            <th title="Risposte AI">Risp. AI</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="ch in rows" :key="ch.id">
                             <td>{{ ch.cfg.label }}</td>
                             <!-- Newsletter: niente commenti, al loro posto le aperture (solo SMTP) -->
-                            <td v-if="ch.opens !== null" colspan="3">
+                            <!-- Insights: solo social; WordPress/Newsletter non hanno API standard -->
+                            <template v-if="SOCIAL.includes(ch.id)">
+                                <td>
+                                    <span v-if="ch.views !== null">{{ fmt(ch.views) }}</span>
+                                    <span v-else class="cm-empty" title="Dato non ancora disponibile">—</span>
+                                </td>
+                                <td>
+                                    <span v-if="ch.reach !== null">{{ fmt(ch.reach) }}</span>
+                                    <span v-else class="cm-empty" title="Dato non ancora disponibile">—</span>
+                                </td>
+                                <td>
+                                    <span v-if="ch.views_per_post !== null" class="cm-vpp">{{ fmt(ch.views_per_post) }}</span>
+                                    <span v-else class="cm-empty">—</span>
+                                </td>
+                                <td>
+                                    <template v-if="ch.followers !== null">
+                                        {{ fmt(ch.followers) }}
+                                        <span class="cm-delta" :class="{ 'cm-delta--up': ch.followers_delta > 0 }"
+                                              title="Variazione nel periodo">{{ signed(ch.followers_delta) }}</span>
+                                    </template>
+                                    <span v-else class="cm-empty">—</span>
+                                </td>
+                            </template>
+                            <td v-else colspan="4" class="cm-na">statistiche non disponibili</td>
+                            <td v-if="ch.opens !== null" colspan="2">
                                 <span v-if="ch.opens > 0">{{ fmt(ch.opens) }} aperture</span>
                                 <span v-else class="cm-empty">—</span>
                                 <span class="cm-empty" style="margin-left: 6px">(solo SMTP)</span>
@@ -75,7 +107,6 @@ const rows = computed(() => props.data.map((c) => ({
                                     <span v-if="ch.replies > 0">{{ fmt(ch.replies) }}</span>
                                     <span v-else class="cm-empty">—</span>
                                 </td>
-                                <td class="cm-vpp">{{ fmt(ch.cpp) }}</td>
                             </template>
                         </tr>
                     </tbody>
@@ -101,7 +132,16 @@ const rows = computed(() => props.data.map((c) => ({
 }
 .channel-metrics__body {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(260px, 2fr) 3fr;
+}
+@media (max-width: 1000px) {
+    .channel-metrics__body {
+        grid-template-columns: 1fr;
+    }
+    .cm-bars {
+        border-right: none;
+        border-bottom: 1px solid var(--g100);
+    }
 }
 
 /* Barre views */
@@ -175,7 +215,7 @@ const rows = computed(() => props.data.map((c) => ({
     text-transform: uppercase;
     color: var(--g500);
     background: var(--g50);
-    padding: 10px 14px;
+    padding: 10px 12px;
     text-align: right;
     white-space: nowrap;
 }
@@ -191,7 +231,7 @@ const rows = computed(() => props.data.map((c) => ({
     background: var(--g50);
 }
 .cm-detail td {
-    padding: 13px 14px;
+    padding: 13px 12px;
     font: 500 13px/1.4 var(--font-ui);
     color: var(--g600);
     text-align: right;
@@ -209,5 +249,19 @@ const rows = computed(() => props.data.map((c) => ({
 }
 .cm-empty {
     color: var(--g300);
+}
+.cm-na {
+    text-align: center !important;
+    color: var(--g300) !important;
+    font-size: 12px !important;
+}
+.cm-delta {
+    margin-left: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--g500);
+}
+.cm-delta--up {
+    color: var(--st-pub-fg);
 }
 </style>

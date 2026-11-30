@@ -697,7 +697,7 @@ a.notif-item:hover{ background: var(--g50); }
 .dash-head{ display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
 /* Area filtri in alto a destra (periodo; in futuro altri filtri sull'andamento). */
 .dash-filters{ position: relative; z-index: 30; display: flex; align-items: center; gap: 10px; margin-left: auto; align-self: flex-end; animation: fadeUp 320ms var(--ease-out-quart) 140ms both; }
-.stat-grid{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 20px; }
+.stat-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 20px; }
 .stat{ padding: 18px 20px; animation: fadeUp 280ms var(--ease-out-quart) calc(var(--i, 0) * 60ms) both; }
 .stat-header{ display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
 .stat-icon-badge{ width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -807,6 +807,10 @@ a.notif-item:hover{ background: var(--g50); }
     .dash-grid{ grid-template-columns: 1fr !important; }
     .dash-head{ flex-direction: column; align-items: flex-start; gap: 10px; }
     .dash-head h1{ font-size: 28px !important; }
+    /* Selettore dell'asse del grafico: sotto il titolo, a tutta larghezza. */
+    .dash-card .widget-head{ flex-wrap: wrap; }
+    .dash-card .widget-head .filter-tabs{ width: 100%; }
+    .dash-card .widget-head .filter-tab{ flex: 1; justify-content: center; }
     .dash-filters{ width: 100%; margin-left: 0; align-self: stretch; }
     .dash-filters .date-range{ width: 100%; }
     .dash-filters .date-range__trigger{ flex: 1; }

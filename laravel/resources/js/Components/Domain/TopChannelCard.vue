@@ -3,7 +3,8 @@ import { computed, ref, onMounted } from 'vue';
 import ChannelIcon from '@/Components/ChannelIcon.vue';
 import { CH_CONFIG } from '@/data/dashboardMock';
 
-// data: [{ id, posts, comments, replies }] — ultimi 90 giorni.
+// data: [{ id, posts, comments, replies, views_per_post, … }] — periodo scelto.
+// views_per_post solo per i social con insights letti (null = N/D).
 const props = defineProps({ data: { type: Array, required: true } });
 
 const sorted = computed(() => props.data.filter((d) => d.posts > 0).sort((a, b) => b.posts - a.posts));
@@ -34,7 +35,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <p v-if="!top" class="muted" style="font-size: 13px; margin: 0">Nessuna pubblicazione negli ultimi 90 giorni.</p>
+    <p v-if="!top" class="muted" style="font-size: 13px; margin: 0">Nessuna pubblicazione nel periodo.</p>
     <div v-else class="top-ch">
 
         <!-- Hero: canale vincente -->
@@ -72,6 +73,13 @@ onMounted(() => {
 
         <!-- Metriche -->
         <div class="top-ch__stats">
+            <template v-if="top.views_per_post != null">
+                <div class="top-ch__stat">
+                    <span class="top-ch__stat-val">{{ top.views_per_post.toLocaleString('it-IT') }}</span>
+                    <span class="top-ch__stat-lbl">views / post</span>
+                </div>
+                <div class="top-ch__stat-sep"></div>
+            </template>
             <div class="top-ch__stat">
                 <span class="top-ch__stat-val">{{ top.cpp.toLocaleString('it-IT') }}</span>
                 <span class="top-ch__stat-lbl">commenti / post</span>

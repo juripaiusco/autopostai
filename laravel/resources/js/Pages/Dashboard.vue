@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Head, usePage, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Icon.vue';
@@ -11,11 +11,12 @@ import WidgetHeader from '@/Components/Layout/WidgetHeader.vue';
 import TopChannelCard from '@/Components/Domain/TopChannelCard.vue';
 import ChannelMetricsPanel from '@/Components/Domain/ChannelMetricsPanel.vue';
 import DateRangePicker from '@/Components/UI/DateRangePicker.vue';
+import FilterTabs from '@/Components/UI/FilterTabs.vue';
 import { rangeLabel } from '@/lib/dateRange';
 
-// Metriche vere da dati interni (App\Services\DashboardMetrics, fase 1):
-// niente visualizzazioni/utenti unici finché non arrivano gli insights delle
-// piattaforme (fase 2).
+// Metriche da App\Services\DashboardMetrics: dati interni + insights delle
+// piattaforme (visualizzazioni, persone raggiunte, follower). Un valore null
+// negli insights = non ancora letti dal worker, si mostra «—».
 const props = defineProps({
     // metrics.period = periodo effettivo { from, to, days } (filtro in alto a destra).
     metrics: { type: Object, required: true },
@@ -41,6 +42,13 @@ const range = computed(() => ({ from: props.metrics.period.from, to: props.metri
 const periodLabel = computed(() => rangeLabel(range.value.from, range.value.to));
 // Nei sottotitoli a metà frase: «… · ultimi 30 giorni».
 const period = computed(() => periodLabel.value.charAt(0).toLowerCase() + periodLabel.value.slice(1));
+
+// Asse sinistro del grafico: visualizzazioni quando ci sono dati, altrimenti
+// pubblicazioni. L'utente può cambiarlo; si riallinea se i dati cambiano.
+const hasViews = computed(() => s.value.views.value !== null);
+const chartPrimary = ref(hasViews.value ? 'views' : 'posts');
+watch(hasViews, (v) => { chartPrimary.value = v ? 'views' : 'posts'; });
+const CHART_TABS = [{ id: 'views', label: 'Visualizzazioni' }, { id: 'posts', label: 'Pubblicazioni' }];
 
 function setRange({ from, to }) {
     router.get(route('dashboard'), { from, to }, { preserveState: true, preserveScroll: true, replace: true });
@@ -80,15 +88,27 @@ function setRange({ from, to }) {
         </div>
 
         <div class="stat-grid">
-            <DashStatWidget :index="0" icon="calendar" label="Post pubblicati" :value="s.posts.value" sub="vs periodo precedente" :trend="s.posts.trend" color="var(--g500)" :spark-data="s.posts.spark" />
-            <DashStatWidget :index="1" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--sky)" :spark-data="s.outputs.spark" />
-            <DashStatWidget :index="2" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
-            <DashStatWidget :index="3" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
+            <DashStatWidget :index="0" icon="eye" label="Visualizzazioni" :value="s.views.value"
+                :sub="s.views.value === null ? 'in attesa dei dati dei social' : 'Facebook, Instagram, LinkedIn'"
+                :trend="s.views.trend" color="var(--sky)" :spark-data="s.views.spark" />
+            <DashStatWidget :index="1" icon="users" label="Persone raggiunte" :value="s.reach.value"
+                :sub="s.reach.value === null ? 'in attesa dei dati dei social' : 'somma per post'"
+                :trend="s.reach.trend" color="var(--success)" :spark-data="s.reach.spark"
+                title="Somma delle persone raggiunte da ogni post: chi ha visto più post conta più volte" />
+            <DashStatWidget :index="2" icon="calendar" label="Post pubblicati" :value="s.posts.value" sub="vs periodo precedente" :trend="s.posts.trend" color="var(--g500)" :spark-data="s.posts.spark" />
+            <DashStatWidget :index="3" icon="send" label="Uscite sui canali" :value="s.outputs.value" sub="post × canale" :trend="s.outputs.trend" color="var(--sky-strong)" :spark-data="s.outputs.spark" />
+            <DashStatWidget :index="4" icon="chat" label="Commenti ricevuti" :value="s.comments.value" sub="interazioni sui social" :trend="s.comments.trend" color="var(--primary)" :spark-data="s.comments.spark" />
+            <DashStatWidget :index="5" icon="sparkles" label="Risposte AI" :value="s.replies.value" sub="inviate in automatico" :trend="s.replies.trend" color="var(--sky-strong)" :spark-data="s.replies.spark" />
         </div>
 
         <div class="card card-pad dash-card">
-            <WidgetHeader title="Andamento comunicazione" :sub="`Pubblicazioni e commenti ${GRANULARITY[metrics.granularity]} · ${period}`" />
-            <DualAxisChart :data="metrics.series" />
+            <WidgetHeader title="Andamento comunicazione"
+                :sub="`${chartPrimary === 'views' ? 'Visualizzazioni' : 'Pubblicazioni'} e commenti ${GRANULARITY[metrics.granularity]} · ${period}`">
+                <template v-if="hasViews" #action>
+                    <FilterTabs v-model="chartPrimary" :tabs="CHART_TABS" aria-label="Asse sinistro del grafico" />
+                </template>
+            </WidgetHeader>
+            <DualAxisChart :data="metrics.series" :primary="chartPrimary" />
         </div>
 
         <div class="dash-grid">
@@ -104,7 +124,7 @@ function setRange({ from, to }) {
             </div>
         </div>
 
-        <ChannelMetricsPanel :data="metrics.channels" />
+        <ChannelMetricsPanel :data="metrics.channels" :period="period" />
 
         <div class="card card-clip">
             <div class="card-pad card-pad--flush">

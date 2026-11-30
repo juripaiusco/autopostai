@@ -3,7 +3,7 @@
 // model-value (la sorgente di verità è il filtro lato server).
 defineProps({
     modelValue: { type: [String, Number], required: true },
-    // [{ id, label, count }]
+    // [{ id, label, count? }] — count facoltativo (senza: tab semplice).
     tabs: { type: Array, required: true },
 });
 
@@ -23,7 +23,7 @@ defineEmits(['update:modelValue']);
             @click="$emit('update:modelValue', t.id)"
         >
             {{ t.label }}
-            <span class="filter-tab__count">{{ t.count }}</span>
+            <span v-if="t.count !== undefined" class="filter-tab__count">{{ t.count }}</span>
         </button>
     </div>
 </template>

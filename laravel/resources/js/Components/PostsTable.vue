@@ -13,9 +13,9 @@ defineProps({
     posts: { type: Array, required: true },
 });
 
-const HEADERS = ['', 'Titolo', 'Canali', 'Data', 'Attività', ''];
+const HEADERS = ['', 'Titolo', 'Canali', 'Data', 'Views', 'Attività', ''];
 function alignFor(h) {
-    if (h === 'Attività') return 'right';
+    if (h === 'Attività' || h === 'Views') return 'right';
     if (h === '') return 'center';
     return 'left';
 }
@@ -54,7 +54,7 @@ function confirmDelete(id) {
 
 <template>
     <div style="overflow-x: auto">
-        <table class="table" style="min-width: 680px">
+        <table class="table" style="min-width: 760px">
             <thead>
                 <tr>
                     <th v-for="(h, i) in HEADERS" :key="i" :style="{ textAlign: alignFor(h) }">{{ h }}</th>
@@ -85,6 +85,11 @@ function confirmDelete(id) {
                         </div>
                     </td>
                     <td style="color: var(--g500); font-size: 13px; white-space: nowrap">{{ p.date }}</td>
+                    <!-- Somma delle visualizzazioni sui social letti (null = non ancora letti) -->
+                    <td style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap">
+                        <span v-if="p.views != null" style="font-weight: 600; color: var(--ink)">{{ p.views.toLocaleString('it-IT') }}</span>
+                        <span v-else style="color: var(--g300)">—</span>
+                    </td>
                     <td style="text-align: right">
                         <PostActivity :comments="p.comments" :channels="p.channels" :newsletter="p.newsletter" />
                     </td>

@@ -5,7 +5,8 @@ import MiniSparkline from '@/Components/MiniSparkline.vue';
 
 const props = defineProps({
     label: { type: String, required: true },
-    value: { type: [Number, String], required: true },
+    // null = dato non ancora disponibile (insights non letti): mostra «—».
+    value: { type: [Number, String], default: null },
     sub: { type: String, required: true },
     // null = periodo precedente vuoto: nessuna percentuale da mostrare.
     trend: { type: Number, default: null },
@@ -17,7 +18,7 @@ const props = defineProps({
 
 const up = computed(() => props.trend >= 0);
 
-const animatedValue = ref(typeof props.value === 'number' ? 0 : props.value);
+const animatedValue = ref(typeof props.value === 'number' ? 0 : (props.value ?? '—'));
 
 const displayValue = computed(() => {
     const v = animatedValue.value;
@@ -30,7 +31,7 @@ let animTimer = null;
 // senza rimontare il componente (reload parziali della pagina).
 function animate(delay) {
     clearTimeout(animTimer);
-    if (typeof props.value !== 'number') { animatedValue.value = props.value; return; }
+    if (typeof props.value !== 'number') { animatedValue.value = props.value ?? '—'; return; }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) { animatedValue.value = props.value; return; }
     const duration = 650;
@@ -62,7 +63,7 @@ watch(() => props.value, () => animate(0));
         </div>
         <div class="stat-body">
             <div class="stat-value">{{ displayValue }}</div>
-            <MiniSparkline v-if="sparkData" :data="sparkData" :color="color" :index="index" />
+            <MiniSparkline v-if="sparkData && value !== null" :data="sparkData" :color="color" :index="index" />
         </div>
         <div class="stat-sub">
             <span v-if="trend !== null" :style="{ display: 'inline-flex', alignItems: 'center', gap: '3px',

@@ -4,12 +4,20 @@ import { bezierPath } from '@/data/chartHelpers';
 import { fmtNum } from '@/data/dashboardMock';
 import Icon from '@/Components/Icon.vue';
 
-// data: [{ label, title?, posts, comments }] — pubblicazioni (asse sx) e
-// commenti ricevuti (asse dx) per giorno/settimana/mese del periodo scelto,
-// dati reali da DashboardMetrics. label = asse X, title = tooltip.
+// data: [{ label, title?, posts, comments, views }] per giorno/settimana/mese
+// del periodo scelto, da DashboardMetrics. label = asse X, title = tooltip.
+// Asse sx: pubblicazioni o visualizzazioni (prop primary); asse dx: commenti.
 const props = defineProps({
     data: { type: Array, required: true },
+    primary: { type: String, default: 'posts' }, // 'posts' | 'views'
 });
+
+const PRIMARY = {
+    posts: { label: 'Pubblicazioni', axis: 'post', icon: 'calendar' },
+    views: { label: 'Visualizzazioni', axis: 'views', icon: 'eye' },
+};
+const prim = computed(() => PRIMARY[props.primary] ?? PRIMARY.posts);
+const pv = (d) => d[props.primary] ?? 0;
 
 const W = 680, H = 230;
 const PL = 58, PR = 52, PT = 18, PB = 32;
@@ -27,7 +35,7 @@ const n = computed(() => props.data.length);
 // così le 4 tacche sono intere e distinte (niente «2, 2, 1, 1» con valori
 // piccoli, es. serie giornaliere). Minimo 4: con tutto a zero niente /0.
 const niceTop = (max, headroom) => 4 * Math.max(1, Math.ceil((max * headroom) / 4));
-const maxV = computed(() => niceTop(Math.max(0, ...props.data.map((d) => d.posts)), 1.12));
+const maxV = computed(() => niceTop(Math.max(0, ...props.data.map(pv)), 1.12));
 const maxC = computed(() => niceTop(Math.max(0, ...props.data.map((d) => d.comments)), 1.18));
 
 // Un solo punto (periodo di un giorno): al centro.
@@ -41,7 +49,7 @@ const showLabel = (i) => i === 0 || i === n.value - 1 ? true : i % labelStep.val
 const yV = (v) => PT + IH - (v / maxV.value) * IH;
 const yC = (c) => PT + IH - (c / maxC.value) * IH;
 
-const postsPts = computed(() => props.data.map((d, i) => [xOf(i), yV(d.posts)]));
+const postsPts = computed(() => props.data.map((d, i) => [xOf(i), yV(pv(d))]));
 const commentsPts = computed(() => props.data.map((d, i) => [xOf(i), yC(d.comments)]));
 
 const postsLine = computed(() => bezierPath(postsPts.value));
@@ -97,9 +105,9 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
         <div class="chart-legend">
             <div class="chart-legend-item">
                 <div class="stat-icon-badge" style="background: color-mix(in srgb, var(--sky) 14%, var(--bg-surface)); width: 26px; height: 26px">
-                    <Icon name="calendar" :size="14" style="color: var(--sky)" />
+                    <Icon :name="prim.icon" :size="14" style="color: var(--sky)" />
                 </div>
-                <span class="chart-legend-label">Pubblicazioni</span>
+                <span class="chart-legend-label">{{ prim.label }}</span>
                 <span class="chart-legend-axis">asse sx</span>
             </div>
             <div class="chart-legend-item">
@@ -135,7 +143,7 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                   :x="W - PR + 8" :y="t.y + 4" text-anchor="start"
                   font-size="10.5" fill="color-mix(in srgb, var(--primary) 60%, var(--g400))">{{ t.labelC }}</text>
             <text :x="PL - 8" :y="PT - 6" text-anchor="end"
-                  font-size="9.5" fill="var(--sky-strong)" font-weight="600">post</text>
+                  font-size="9.5" fill="var(--sky-strong)" font-weight="600">{{ prim.axis }}</text>
             <text :x="W - PR + 8" :y="PT - 6" text-anchor="start"
                   font-size="9.5" fill="var(--primary)" font-weight="600">comm.</text>
             <template v-for="(d, i) in data" :key="'m' + i">
@@ -173,6 +181,11 @@ const tooltipLeft = computed(() => Math.min(Math.max((xOf(hover.value) / W) * 10
                 <Icon name="calendar" :size="12" style="color: #7dd3fc; flex-shrink: 0" />
                 <span style="color: #94a3b8">Pubblicazioni</span>
                 <b style="color: #fff; margin-left: auto">{{ hd.posts.toLocaleString('it-IT') }}</b>
+            </div>
+            <div v-if="hd.views !== undefined" class="dual-tooltip__row">
+                <Icon name="eye" :size="12" style="color: #7dd3fc; flex-shrink: 0" />
+                <span style="color: #94a3b8">Visualizzazioni</span>
+                <b style="color: #fff; margin-left: auto">{{ hd.views.toLocaleString('it-IT') }}</b>
             </div>
             <div class="dual-tooltip__row">
                 <Icon name="chat" :size="12" style="color: #93c5fd; flex-shrink: 0" />
