@@ -1,6 +1,7 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import ChannelIcon from '@/Components/ChannelIcon.vue';
+import SortableTh from '@/Components/UI/SortableTh.vue';
 import { CH_CONFIG } from '@/data/dashboardMock';
 
 // Pannello "Metriche per canale": gli stessi KPI per tutti i canali, per
@@ -33,11 +34,45 @@ const WP_HINT = {
 };
 const HINTS = { newsletter: NL_HINT, wordpress: WP_HINT };
 
-const rows = computed(() => props.data.map((c) => ({
-    ...c,
-    cfg: CH_CONFIG[c.id],
-    hint: (key) => HINTS[c.id]?.[key] ?? null,
-})));
+// Ordinamento client-side (pochi canali, dati già in pagina). Primo click su
+// una colonna: decrescente (il canale migliore in alto); secondo: crescente;
+// terzo: torna all'ordine originale. I valori mostrati come «—» (null, o 0
+// per post/commenti/risposte) stanno sempre in fondo.
+const sort = ref(null);
+const dir = ref('desc');
+const ZERO_IS_EMPTY = ['posts', 'comments', 'replies'];
+
+function toggleSort(col) {
+    if (sort.value !== col) {
+        sort.value = col;
+        dir.value = 'desc';
+    } else if (dir.value === 'desc') {
+        dir.value = 'asc';
+    } else {
+        sort.value = null;
+        dir.value = 'desc';
+    }
+}
+
+const isEmpty = (c, key) => c[key] === null || (ZERO_IS_EMPTY.includes(key) && c[key] <= 0);
+
+const rows = computed(() => {
+    const list = props.data.map((c) => ({
+        ...c,
+        cfg: CH_CONFIG[c.id],
+        hint: (key) => HINTS[c.id]?.[key] ?? null,
+    }));
+    const key = sort.value;
+    if (!key) return list;
+    const sign = dir.value === 'asc' ? 1 : -1;
+    // Array.prototype.sort è stabile: a parità resta l'ordine del server.
+    return [...list].sort((a, b) => {
+        const ea = isEmpty(a, key);
+        const eb = isEmpty(b, key);
+        if (ea || eb) return ea === eb ? 0 : ea ? 1 : -1;
+        return (a[key] - b[key]) * sign;
+    });
+});
 </script>
 
 <template>
@@ -52,14 +87,19 @@ const rows = computed(() => props.data.map((c) => ({
                 <thead>
                     <tr>
                         <th>Canale</th>
-                        <th>Post</th>
-                        <th title="Visualizzazioni (newsletter: email aperte; WordPress: pagine viste da Google Analytics)">Views</th>
-                        <th title="Persone raggiunte, somma per post (newsletter: email consegnate; WordPress: lettori unici)">Raggiunti</th>
-                        <th>Views / post</th>
-                        <th title="Reazioni / Mi piace">Reazioni</th>
-                        <th title="Follower attuali e variazione nel periodo (newsletter: contatti attivi)">Follower</th>
-                        <th>Commenti</th>
-                        <th title="Risposte AI">Risp. AI</th>
+                        <SortableTh label="Post" column="posts" :sort="sort" :dir="dir" align="right" @sort="toggleSort" />
+                        <SortableTh label="Views" column="views" :sort="sort" :dir="dir" align="right" @sort="toggleSort"
+                                    title="Visualizzazioni (newsletter: email aperte; WordPress: pagine viste da Google Analytics)" />
+                        <SortableTh label="Raggiunti" column="reach" :sort="sort" :dir="dir" align="right" @sort="toggleSort"
+                                    title="Persone raggiunte, somma per post (newsletter: email consegnate; WordPress: lettori unici)" />
+                        <SortableTh label="Views / post" column="views_per_post" :sort="sort" :dir="dir" align="right" @sort="toggleSort" />
+                        <SortableTh label="Reazioni" column="reactions" :sort="sort" :dir="dir" align="right" @sort="toggleSort"
+                                    title="Reazioni / Mi piace" />
+                        <SortableTh label="Follower" column="followers" :sort="sort" :dir="dir" align="right" @sort="toggleSort"
+                                    title="Follower attuali e variazione nel periodo (newsletter: contatti attivi)" />
+                        <SortableTh label="Commenti" column="comments" :sort="sort" :dir="dir" align="right" @sort="toggleSort" />
+                        <SortableTh label="Risp. AI" column="replies" :sort="sort" :dir="dir" align="right" @sort="toggleSort"
+                                    title="Risposte AI" />
                     </tr>
                 </thead>
                 <tbody>
