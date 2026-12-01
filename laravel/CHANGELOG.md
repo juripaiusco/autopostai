@@ -5,6 +5,8 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+## [2.8.1] — 2026-12-01
+
 ### Miglioramenti
 
 - In dashboard la tabella «Metriche per canale» si ordina cliccando sull'intestazione di una colonna (post, visualizzazioni, follower…): così vedi subito quale canale rende di più sull'indicatore che ti interessa.
