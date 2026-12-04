@@ -40,9 +40,12 @@ class AccountController extends Controller
         $isAdmin = $me->isAdmin();
         $activeUserId = $me->resolveScopedUser($request->session()->get('scoped_user_id'))['id'] ?? null;
 
-        $scope = fn () => ($isAdmin && !$activeUserId)
+        // Base comune a lista e conteggi dei tab: gli amministratori
+        // (parent_id null) non compaiono mai, così i numeri tornano.
+        $scope = fn () => (($isAdmin && !$activeUserId)
             ? User::query()
-            : User::where('parent_id', $activeUserId ?? $me->id);
+            : User::where('parent_id', $activeUserId ?? $me->id))
+            ->whereNotNull('parent_id');
 
         $isManagerFilter = fn ($q) => $q->where('child_on', 1);
         $isUserFilter = fn ($q) => $q->where(fn ($q2) => $q2->whereNull('child_on')->orWhere('child_on', '!=', 1));
@@ -90,7 +93,6 @@ class AccountController extends Controller
             ])
             ->withSum(['tokensUsed as tokens_used_sum'], 'tokens_used')
             ->orderBy($sortColumn, $dir)
-            ->whereNotNull('parent_id')
             ->paginate(15)
             ->onEachSide(1)
             ->withQueryString()

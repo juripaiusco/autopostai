@@ -5,6 +5,10 @@ Numerazione: `MAJOR.MINOR.PATCH` — il secondo numero sale con le novità, il t
 
 ## [Non rilasciato]
 
+### Correzioni
+
+- Nella lista account il numero accanto ai filtri (Tutti, Utenti, Manager) ora corrisponde agli account mostrati: prima contava anche gli amministratori, che in lista non compaiono.
+
 ## [2.8.1] — 2026-12-01
 
 ### Miglioramenti
