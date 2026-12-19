@@ -92,3 +92,32 @@ def test_openai_client_has_bounded_timeout(monkeypatch):
 
     assert captured["timeout"] == config.OPENAI_TIMEOUT
     assert captured["max_retries"] == config.OPENAI_MAX_RETRIES
+
+
+def test_openai_text_uses_gpt6_luna_without_reasoning(monkeypatch):
+    """gpt-4o/gpt-4o-mini ritirati il 2027-01-14: default gpt-6-luna con
+    reasoning_effort "none" (equivalente GPT-4.x, compatibile con temperature)."""
+    captured = {}
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            raise RuntimeError("stop")
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            self.chat = type("Chat", (), {"completions": FakeCompletions()})()
+
+    monkeypatch.setattr(openai_text, "OpenAI", FakeOpenAI)
+    monkeypatch.setattr(config, "OPENAI_MODEL", "gpt-6-luna")
+    with pytest.raises(RuntimeError):
+        openai_text.generate("sk-test", "system", "user")
+
+    assert captured["model"] == "gpt-6-luna"
+    assert captured["reasoning_effort"] == "none"
+
+
+def test_openai_model_default_is_not_retired():
+    src = Path(config.__file__).read_text()
+    assert '_env("OPENAI_MODEL", "gpt-6-luna")' in src
+    assert '_env("OPENAI_REASONING_EFFORT", "none")' in src

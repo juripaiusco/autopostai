@@ -43,6 +43,7 @@ def generate(
             {"role": "user", "content": user_content(user_prompt, img_path)},
         ],
         temperature=1.0,
+        reasoning_effort=config.OPENAI_REASONING_EFFORT,
     )
 
     text = response.choices[0].message.content or ""

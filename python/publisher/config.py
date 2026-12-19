@@ -56,7 +56,11 @@ STORAGE_PATH = _env("STORAGE_PATH", "/var/www/html/laravel/storage/app/public")
 APP_KEY = _env("APP_KEY")
 
 # --- Provider esterni (base URL, con default sensati) ----------------------
-OPENAI_MODEL = _env("OPENAI_MODEL", "gpt-4o-mini")
+# gpt-4o / gpt-4o-mini ritirati da OpenAI il 2027-01-14: sostituto ufficiale gpt-6-luna.
+OPENAI_MODEL = _env("OPENAI_MODEL", "gpt-6-luna")
+# "none" = nessun ragionamento: comportamento equivalente ai GPT-4.x (guida di
+# migrazione OpenAI) e permette di tenere `temperature`.
+OPENAI_REASONING_EFFORT = _env("OPENAI_REASONING_EFFORT", "none")
 OPENAI_BASE_URL = _env("OPENAI_API_URL")  # None => default SDK ufficiale
 # Default SDK: 600s x 3 tentativi, troppo per un run al minuto con lock.
 # 150s: newsletter/WordPress con molti link (fino a 30 prodotti) = risposta lunga.
